@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Примерка шкафа — Шкаф «Орех» (тестовая модель)</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script
+      type="module"
+      src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.1.0/dist/model-viewer.min.js"
+    ></script>
+  </head>
+  <body>
+    <main class="container">
+      <header class="hero">
+        <div class="badge-row">
+          <span class="badge">Тестовая модель</span>
+          <span class="badge badge-muted">Масштаб 1:1 (180 × 240 × 60 см)</span>
+        </div>
+        <h1>Примерка шкафа «Орех»</h1>
+        <p class="subtitle">
+          Наведите камеру смартфона на пол у нужной стены, чтобы увидеть шкаф в реальном масштабе на Android и iPhone, и проверьте зазоры по вашим замерам.
+        </p>
+      </header>
+
+      <section class="card ar-section" aria-labelledby="ar-heading">
+        <div class="section-head">
+          <div>
+            <h2 id="ar-heading">1. Примерка через камеру (AR)</h2>
+            <p class="muted">
+              Работает на Android (Google Scene Viewer / ARCore) и iPhone (Apple AR Quick Look) без установки приложений.
+            </p>
+          </div>
+          <dl class="specs-inline">
+            <div>
+              <dt>Ширина</dt>
+              <dd>180 см</dd>
+            </div>
+            <div>
+              <dt>Высота</dt>
+              <dd>240 см</dd>
+            </div>
+            <div>
+              <dt>Глубина</dt>
+              <dd>60 см</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="viewer-wrap" id="viewer-wrap">
+          <video id="camera-feed" autoplay playsinline muted hidden></video>
+          <model-viewer
+            id="wardrobe-viewer"
+            src="./models/wardrobe.glb"
+            ios-src="./models/wardrobe.usdz#allowsContentScaling=0"
+            ar
+            ar-modes="quick-look webxr scene-viewer"
+            ar-scale="fixed"
+            ar-placement="floor"
+            camera-controls
+            touch-action="pan-y"
+            shadow-intensity="1"
+            exposure="1"
+            camera-orbit="22deg 78deg 4.2m"
+            alt="3D-модель шкафа Орех 180 на 240 на 60 см"
+          >
+            <button type="button" slot="ar-button" id="mv-ar-button" class="btn btn-primary ar-slot-btn">
+              Точный AR 1:1
+            </button>
+          </model-viewer>
+        </div>
+
+        <div id="live-camera-controls" class="live-camera-controls" hidden>
+          <label class="control-group control-range">
+            <span>Масштаб в кадре <strong id="distance-label">4.2 м</strong></span>
+            <input id="camera-distance" type="range" min="2.0" max="7.5" step="0.1" value="4.2" />
+          </label>
+
+          <label class="control-group control-range">
+            <span>Высота от пола <strong id="height-label">1.20 м</strong></span>
+            <input id="camera-height" type="range" min="0.4" max="2.0" step="0.05" value="1.2" />
+          </label>
+
+          <button type="button" id="stop-camera-btn" class="btn btn-secondary">
+            Выключить камеру
+          </button>
+        </div>
+
+        <div class="ar-actions">
+          <button type="button" id="live-camera-btn" class="btn btn-primary">
+            Камера в браузере (без установки)
+          </button>
+
+          <a
+            id="android-ar-link"
+            class="btn btn-secondary"
+            href="#"
+            hidden
+          >
+            Точный AR 1:1 (Android Scene Viewer)
+          </a>
+
+          <a
+            id="ios-ar-link"
+            class="btn btn-secondary ios-ar-btn"
+            rel="ar"
+            href="./models/wardrobe.usdz#allowsContentScaling=0"
+            hidden
+          >
+            <img
+              class="ios-ar-icon"
+              src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%231f1b18' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z'/%3E%3Cpath d='M12 12l8-4.5'/%3E%3Cpath d='M12 12v9'/%3E%3Cpath d='M12 12L4 7.5'/%3E%3C/svg%3E"
+              alt=""
+            />
+            <span>Точный AR 1:1 (iPhone AR Quick Look)</span>
+          </a>
+        </div>
+
+        <div id="https-warning" class="alert alert-warning" hidden>
+          <strong>Требуется HTTPS:</strong> для запуска AR-камеры на Android и iPhone откройте приложение по защищённому адресу <code>https://...</code> (например, на Cloudflare Pages).
+        </div>
+
+        <p id="ar-status" class="status-note" role="status"></p>
+      </section>
+
+      <section class="card fit-section" aria-labelledby="fit-heading">
+        <div class="section-head">
+          <div>
+            <h2 id="fit-heading">2. Расчёт по размерам и 3D-схема</h2>
+            <p class="muted">
+              Укажите габариты комнаты и свободного места под шкаф в сантиметрах, чтобы проверить запас по каждой оси.
+            </p>
+          </div>
+          <button type="button" id="fill-example" class="btn btn-secondary btn-sm">
+            Заполнить пример
+          </button>
+        </div>
+
+        <form id="fit-form" novalidate>
+          <div class="form-grid">
+            <fieldset>
+              <legend>Габариты комнаты, см</legend>
+              <div class="fields-row">
+                <label>
+                  <span>Ширина стены</span>
+                  <input
+                    id="room-width"
+                    name="roomWidth"
+                    type="number"
+                    min="50"
+                    max="2000"
+                    step="1"
+                    inputmode="numeric"
+                    placeholder="360"
+                    required
+                  />
+                </label>
+                <label>
+                  <span>Высота потолка</span>
+                  <input
+                    id="room-height"
+                    name="roomHeight"
+                    type="number"
+                    min="50"
+                    max="1000"
+                    step="1"
+                    inputmode="numeric"
+                    placeholder="260"
+                    required
+                  />
+                </label>
+                <label>
+                  <span>Длина комнаты</span>
+                  <input
+                    id="room-depth"
+                    name="roomDepth"
+                    type="number"
+                    min="50"
+                    max="2000"
+                    step="1"
+                    inputmode="numeric"
+                    placeholder="420"
+                    required
+                  />
+                </label>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>Место под шкаф, см</legend>
+              <div class="fields-row">
+                <label>
+                  <span>Ширина</span>
+                  <input
+                    id="niche-width"
+                    name="nicheWidth"
+                    type="number"
+                    min="50"
+                    max="2000"
+                    step="1"
+                    inputmode="numeric"
+                    placeholder="185"
+                    required
+                  />
+                </label>
+                <label>
+                  <span>Высота</span>
+                  <input
+                    id="niche-height"
+                    name="nicheHeight"
+                    type="number"
+                    min="50"
+                    max="1000"
+                    step="1"
+                    inputmode="numeric"
+                    placeholder="245"
+                    required
+                  />
+                </label>
+                <label>
+                  <span>Глубина</span>
+                  <input
+                    id="niche-depth"
+                    name="nicheDepth"
+                    type="number"
+                    min="20"
+                    max="1000"
+                    step="1"
+                    inputmode="numeric"
+                    placeholder="65"
+                    required
+                  />
+                </label>
+              </div>
+            </fieldset>
+          </div>
+
+          <p id="form-error" class="alert alert-error" role="alert" hidden></p>
+
+          <div class="submit-row">
+            <button type="submit" class="btn btn-primary">Показать примерку</button>
+          </div>
+        </form>
+
+        <div id="fit-result" data-result hidden>
+          <div id="fit-verdict" class="verdict"></div>
+          <ul id="fit-clearances" class="clearances-list"></ul>
+
+          <div class="canvas-controls">
+            <label class="control-group">
+              <span>Вид</span>
+              <select id="view-mode">
+                <option value="room">Комната целиком</option>
+                <option value="niche">Место под шкаф крупным планом</option>
+              </select>
+            </label>
+
+            <label class="control-group control-range">
+              <span>Поворот вида <strong id="angle-label">23°</strong></span>
+              <input id="view-angle" type="range" min="-55" max="55" value="23" />
+            </label>
+          </div>
+
+          <div class="canvas-wrap">
+            <canvas id="fit-canvas" width="840" height="440"></canvas>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

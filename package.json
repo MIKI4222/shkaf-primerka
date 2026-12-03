@@ -1,0 +1,11 @@
+{
+  "name": "shkaf-primerka",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Веб-приложение примерки шкафа с AR для Android (Scene Viewer) и iPhone (AR Quick Look)",
+  "scripts": {
+    "generate-models": "node scripts/generate-models.mjs",
+    "serve": "node scripts/serve.mjs"
+  }
+}
