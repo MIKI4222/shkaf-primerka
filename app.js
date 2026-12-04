@@ -1,4 +1,9 @@
-import { createRoomPreview3D, createLiveCameraAR3D } from "./wardrobe3d.js";
+import {
+  createRoomPreview3D,
+  createLiveCameraAR3D,
+  parseCustomGlbBuffer,
+} from "./wardrobe3d.js";
+import { isWebXrArSupported, createWebXrArController } from "./webxr-ar.js";
 
 const ACCESS_CODE = "K6V_bCvoQg6ckWN07pp8XwHrL_ju6PqJ";
 const ACCESS_STORAGE_KEY = "shkaf_access_v1";
@@ -52,6 +57,7 @@ const state = {
   viewMode: "room",
   yawDeg: 23,
   fits: true,
+  customTemplate: null,
   ar: {
     open: false,
     showGuides: true,
@@ -147,18 +153,43 @@ function initApp() {
   const photoInput = document.getElementById("photo-input");
   const galleryInput = document.getElementById("gallery-input");
   const arCaptureLabel = document.getElementById("ar-capture-label");
-  const iosQuickLookBtn = document.getElementById("ios-quicklook-btn");
+  const nativeArBtn = document.getElementById("native-ar-btn");
+  const nativeArNote = document.getElementById("native-ar-note");
   const iosArAnchor = document.getElementById("ios-ar-anchor");
   const logoutBtn = document.getElementById("logout-btn");
+
+  const customGlbInput = document.getElementById("custom-glb-input");
+  const customGlbStatus = document.getElementById("custom-glb-status");
+  const customModelBtn = document.getElementById("custom-model-btn");
+  const customModelLabel = document.getElementById("custom-model-label");
+
+  const xrOverlayEl = document.getElementById("xr-overlay");
+  const xrExitBtn = document.getElementById("xr-exit-btn");
+  const xrStatusPill = document.getElementById("xr-status-pill");
+  const xrNicheBtn = document.getElementById("xr-niche-btn");
+  const xrPlaceBtn = document.getElementById("xr-place-btn");
+  const xrPlacedActions = document.getElementById("xr-placed-actions");
+  const xrRotLeftBtn = document.getElementById("xr-rot-left");
+  const xrRotRightBtn = document.getElementById("xr-rot-right");
+  const xrRepositionBtn = document.getElementById("xr-reposition-btn");
 
   const modelBtns = Array.from(document.querySelectorAll("[data-model]"));
   const arModelBtns = Array.from(document.querySelectorAll("[data-ar-model]"));
 
   let activeWallObjectUrl = null;
   let toastTimer = 0;
+  let nativeArAvailable = true;
+  let webXrSupported = false;
 
-  if (detectAppleMobile()) {
-    iosQuickLookBtn.hidden = false;
+  function getActiveModelInfo() {
+    if (state.model === "custom" && state.customTemplate) {
+      return {
+        label: state.customTemplate.name,
+        shortLabel: state.customTemplate.name,
+        src: "",
+      };
+    }
+    return MODELS[state.model] || MODELS.walnut;
   }
 
   // Restore saved session measurements if available
@@ -238,7 +269,7 @@ function initApp() {
     });
 
     const dimsText = `${state.width} × ${state.height} × ${state.depth} см`;
-    headingEl.textContent = MODELS[state.model].label;
+    headingEl.textContent = getActiveModelInfo().label;
     dimsLineEl.textContent = dimsText;
     if (sizeDetailsSummary) {
       sizeDetailsSummary.textContent = `Изменить габариты самого шкафа (${dimsText})`;
@@ -248,7 +279,8 @@ function initApp() {
   function buildSceneSpecs() {
     return {
       modelKey: state.model,
-      modelSrc: MODELS[state.model].src,
+      modelSrc: getActiveModelInfo().src,
+      customTemplate: state.customTemplate,
       wardrobeW: state.width,
       wardrobeH: state.height,
       wardrobeD: state.depth,
@@ -345,6 +377,7 @@ function initApp() {
       : `Тесно (${dw < 0 ? `шир ${dw}` : dh < 0 ? `выс ${dh}` : `глуб ${dd}`} см)`;
 
     syncActiveButtons();
+    describeNativeAr();
     saveStoredMeasurements();
 
     const specs = buildSceneSpecs();
@@ -387,6 +420,12 @@ function initApp() {
   });
 
   function selectModel(modelKey) {
+    if (modelKey === "custom") {
+      if (!state.customTemplate) return;
+      state.model = "custom";
+      validateAndApply({ strict: false });
+      return;
+    }
     if (!MODELS[modelKey]) return;
     state.model = modelKey;
     validateAndApply({ strict: false });
@@ -539,9 +578,167 @@ function initApp() {
     ar3D.resetPlacement();
   });
 
-  iosQuickLookBtn.addEventListener("click", () => {
-    iosArAnchor.click();
+  // Custom 3D model upload (.glb) for the furniture maker
+  if (customGlbInput) {
+    customGlbInput.addEventListener("change", async () => {
+      const file = customGlbInput.files?.[0];
+      if (!file) return;
+      customGlbStatus.classList.remove("is-err");
+      customGlbStatus.textContent = "Загружаем 3D-модель...";
+      customGlbStatus.hidden = false;
+      try {
+        const buffer = await file.arrayBuffer();
+        const parsed = await parseCustomGlbBuffer(buffer, file.name);
+        state.customTemplate = parsed;
+        state.model = "custom";
+        state.width = parsed.widthCm;
+        state.height = parsed.heightCm;
+        state.depth = parsed.depthCm;
+        customModelLabel.textContent = parsed.name;
+        customModelBtn.hidden = false;
+        customGlbStatus.textContent = `Загружено: ${parsed.name} (${parsed.widthCm} × ${parsed.heightCm} × ${parsed.depthCm} см)`;
+        validateAndApply({ strict: false });
+      } catch {
+        customGlbStatus.classList.add("is-err");
+        customGlbStatus.textContent =
+          "Не удалось прочитать файл. Загрузите корректный бинарный 3D-файл .glb.";
+      } finally {
+        customGlbInput.value = "";
+      }
+    });
+  }
+
+  // WebXR World-Tracked AR Controller (Android Chrome)
+  const webXrAr = createWebXrArController({
+    overlayEl: xrOverlayEl,
+    statusEl: xrStatusPill,
+    onPlacedChange(placed) {
+      if (xrPlaceBtn) xrPlaceBtn.hidden = placed;
+      if (xrPlacedActions) xrPlacedActions.hidden = !placed;
+    },
+    onSessionEnd() {
+      room3D.render();
+    },
   });
+
+  if (xrExitBtn) xrExitBtn.addEventListener("click", () => webXrAr.stop());
+  if (xrPlaceBtn) xrPlaceBtn.addEventListener("click", () => webXrAr.placeAtReticle());
+  if (xrRepositionBtn) xrRepositionBtn.addEventListener("click", () => webXrAr.resetPlacement());
+  if (xrRotLeftBtn) xrRotLeftBtn.addEventListener("click", () => webXrAr.rotateBy(-15));
+  if (xrRotRightBtn) xrRotRightBtn.addEventListener("click", () => webXrAr.rotateBy(15));
+  if (xrNicheBtn) {
+    xrNicheBtn.addEventListener("click", () => {
+      const visible = webXrAr.toggleNiche();
+      xrNicheBtn.textContent = visible ? "Ниша: ВКЛ" : "Ниша: ВЫКЛ";
+    });
+  }
+
+  // Native AR 1:1: WebXR (Android Chrome) -> Scene Viewer fallback (Android GLB) / AR Quick Look (iPhone USDZ)
+  function nativeArBasePath() {
+    const model = state.model === "custom" ? "walnut" : state.model;
+    return `/ar/m/${model}/${state.width}x${state.height}x${state.depth}`;
+  }
+
+  function nativeArUrl(ext) {
+    return new URL(`${nativeArBasePath()}.${ext}`, window.location.origin).href;
+  }
+
+  function buildSceneViewerIntent() {
+    const glb = encodeURIComponent(nativeArUrl("glb"));
+    const title = encodeURIComponent(
+      `${getActiveModelInfo().label} ${state.width}×${state.height}×${state.depth} см`
+    );
+    const fallback = encodeURIComponent(window.location.href);
+    return `intent://arvr.google.com/scene-viewer/1.0?file=${glb}&mode=ar_preferred&resizable=false&title=${title}#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;S.browser_fallback_url=${fallback};end;`;
+  }
+
+  function describeNativeAr() {
+    const apple = detectAppleMobile();
+    const android = /Android/i.test(navigator.userAgent || "");
+    const dims = `${state.width} × ${state.height} × ${state.depth} см`;
+    nativeArNote.classList.remove("is-warn");
+
+    if (state.model === "custom" && apple) {
+      nativeArNote.textContent =
+        "Для загруженного .glb на iPhone используйте «Предпросмотр по камере с разметкой» (системный AR Quick Look на iPhone принимает только .usdz).";
+      return;
+    }
+
+    if (webXrSupported) {
+      nativeArNote.textContent = `Встроенный WebXR AR 1:1: наведите камеру на пол у стены и нажмите «Поставить сюда» — шкаф ${dims} и контур ниши закрепятся в комнате.`;
+      return;
+    }
+
+    if (!nativeArAvailable && state.model !== "custom") {
+      nativeArNote.classList.add("is-warn");
+      nativeArNote.textContent =
+        "AR 1:1 недоступен на этом адресе. Откройте приложение по основной ссылке https://shkaf-primerka.pages.dev";
+      return;
+    }
+
+    if (apple) {
+      nativeArNote.textContent = `Откроется AR Quick Look (iPhone): наведите камеру на пол у стены и нажмите на место — шкаф ${dims} встанет в реальном размере.`;
+    } else if (android) {
+      nativeArNote.textContent =
+        state.model === "custom"
+          ? "Для локального .glb без WebXR откроется предпросмотр через камеру с разметкой."
+          : `Откроется Google AR (Android): наведите камеру на пол у стены и нажмите на место — шкаф ${dims} встанет в реальном размере. Если телефон предложит установить «Службы Google Play для AR» — согласитесь, это системный компонент.`;
+    } else {
+      nativeArNote.textContent =
+        "AR 1:1 работает на смартфоне. Откройте эту страницу на телефоне (Chrome на Android или Safari на iPhone).";
+    }
+  }
+
+  nativeArBtn.addEventListener("click", async () => {
+    if (!validateAndApply({ strict: true })) return;
+    const apple = detectAppleMobile();
+    const android = /Android/i.test(navigator.userAgent || "");
+
+    // Prefer in-browser WebXR AR on Android Chrome (works for both built-in & custom GLB with niche outline)
+    if (webXrSupported) {
+      try {
+        await webXrAr.start(buildSceneSpecs());
+        return;
+      } catch {
+        // Fall through to Scene Viewer / camera preview
+      }
+    }
+
+    if (state.model === "custom") {
+      openArModal();
+      return;
+    }
+
+    if (!nativeArAvailable) {
+      describeNativeAr();
+      return;
+    }
+    if (apple) {
+      iosArAnchor.setAttribute("href", `${nativeArUrl("usdz")}#allowsContentScaling=0`);
+      iosArAnchor.click();
+    } else if (android) {
+      window.location.href = buildSceneViewerIntent();
+    } else {
+      nativeArNote.classList.add("is-warn");
+      nativeArNote.textContent =
+        "Откройте эту страницу на телефоне: AR 1:1 доступен только в мобильном браузере.";
+    }
+  });
+
+  isWebXrArSupported().then((supported) => {
+    webXrSupported = supported;
+    describeNativeAr();
+  });
+
+  fetch(nativeArUrl("glb"), { method: "HEAD", cache: "no-store" })
+    .then((res) => {
+      nativeArAvailable = res.ok && /gltf-binary/i.test(res.headers.get("content-type") || "");
+    })
+    .catch(() => {
+      nativeArAvailable = false;
+    })
+    .finally(describeNativeAr);
+  describeNativeAr();
 
   // Android-safe wall photo fallback inside AR view
   function decodeFileViaImageElement(file) {
@@ -647,7 +844,7 @@ function initApp() {
 
   // Snapshot export (live camera video + 3D WebGL wardrobe)
   savePhotoBtn.addEventListener("click", () => {
-    const badge = `${MODELS[state.model].label} · ${state.width} × ${state.height} × ${state.depth} см`;
+    const badge = `${getActiveModelInfo().label} · ${state.width} × ${state.height} × ${state.depth} см`;
     const snapCanvas = ar3D.captureSnapshot(cameraVideoEl, arWallPhotoEl, badge);
     snapCanvas.toBlob(async (blob) => {
       if (!blob) return;

@@ -1,4 +1,66 @@
 import * as THREE from "./vendor/three.module.min.js";
+import { GLTFLoader } from "./vendor/GLTFLoader.js";
+
+const gltfLoader = new GLTFLoader();
+
+export async function parseCustomGlbBuffer(arrayBuffer, fileName = "Своя модель") {
+  const gltf = await new Promise((resolve, reject) => {
+    gltfLoader.parse(arrayBuffer, "", resolve, reject);
+  });
+
+  const root = gltf.scene || (gltf.scenes && gltf.scenes[0]);
+  if (!root) {
+    throw new Error("GLB does not contain a 3D scene");
+  }
+
+  root.updateMatrixWorld(true);
+  const rawBox = new THREE.Box3().setFromObject(root);
+  const rawSize = new THREE.Vector3();
+  rawBox.getSize(rawSize);
+  if (rawSize.x <= 0 || rawSize.y <= 0 || rawSize.z <= 0) {
+    throw new Error("GLB has empty geometry bounds");
+  }
+
+  // Auto-normalize millimetres (> 100) or centimetres (> 10) to metres
+  const maxDim = Math.max(rawSize.x, rawSize.y, rawSize.z);
+  let unitScale = 1;
+  if (maxDim > 100) {
+    unitScale = 0.001;
+  } else if (maxDim > 10) {
+    unitScale = 0.01;
+  }
+
+  const normalized = new THREE.Group();
+  root.scale.multiplyScalar(unitScale);
+  root.updateMatrixWorld(true);
+
+  const box = new THREE.Box3().setFromObject(root);
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  box.getSize(size);
+  box.getCenter(center);
+
+  // Align: X centered at 0, floor at Y = 0, back against wall Z = 0 (projecting +Z)
+  root.position.x -= center.x;
+  root.position.y -= box.min.y;
+  root.position.z -= box.min.z;
+  normalized.add(root);
+
+  const widthCm = Math.max(40, Math.min(400, Math.round(size.x * 100)));
+  const heightCm = Math.max(60, Math.min(400, Math.round(size.y * 100)));
+  const depthCm = Math.max(20, Math.min(180, Math.round(size.z * 100)));
+
+  return {
+    scene: normalized,
+    baseWidthM: size.x,
+    baseHeightM: size.y,
+    baseDepthM: size.z,
+    widthCm,
+    heightCm,
+    depthCm,
+    name: fileName.replace(/\.(glb|gltf)$/i, ""),
+  };
+}
 
 const MODEL_FINISHES = {
   walnut: {
@@ -265,8 +327,43 @@ export function loadFacadeTexture(modelKey, srcUrl) {
   return promise;
 }
 
-export function buildWardrobeMeshGroup({ modelKey, srcUrl, widthM, heightM, depthM, onTextureReady }) {
+export function buildWardrobeMeshGroup({
+  modelKey,
+  srcUrl,
+  widthM,
+  heightM,
+  depthM,
+  customTemplate = null,
+  onTextureReady,
+}) {
   const group = new THREE.Group();
+
+  if (modelKey === "custom" && customTemplate && customTemplate.scene) {
+    const cloned = customTemplate.scene.clone(true);
+    const sx = customTemplate.baseWidthM > 0 ? widthM / customTemplate.baseWidthM : 1;
+    const sy = customTemplate.baseHeightM > 0 ? heightM / customTemplate.baseHeightM : 1;
+    const sz = customTemplate.baseDepthM > 0 ? depthM / customTemplate.baseDepthM : 1;
+    cloned.scale.set(sx, sy, sz);
+    group.add(cloned);
+
+    const floorShadowGeo = new THREE.PlaneGeometry(widthM * 1.24, depthM * 1.55);
+    const floorShadowMat = new THREE.MeshBasicMaterial({
+      map: getFloorShadowTex(),
+      transparent: true,
+      depthWrite: false,
+    });
+    const floorShadow = new THREE.Mesh(floorShadowGeo, floorShadowMat);
+    floorShadow.rotation.x = -Math.PI / 2;
+    floorShadow.position.set(0, 0.002, depthM * 0.52);
+    group.add(floorShadow);
+
+    group.userData.disposeGroup = () => {
+      floorShadowGeo.dispose();
+      floorShadowMat.dispose();
+    };
+    return group;
+  }
+
   const { sideMat, plinthMat, fallbackFrontMat } = getCarcassMaterials(modelKey);
 
   const plinthH = Math.min(0.055, heightM * 0.025);
@@ -553,6 +650,7 @@ export function createRoomPreview3D(canvasEl, { onYawChange } = {}) {
       widthM: wW,
       heightM: wH,
       depthM: wD,
+      customTemplate: currentParams.customTemplate || null,
       onTextureReady: render,
     });
     wardrobeGroup.position.set(0, 0, -rL / 2 + 0.003);
@@ -593,6 +691,7 @@ export function createRoomPreview3D(canvasEl, { onYawChange } = {}) {
       currentParams = { ...currentParams, ...nextParams };
       const geometryChanged =
         prev.modelKey !== currentParams.modelKey ||
+        prev.customTemplate !== currentParams.customTemplate ||
         prev.wardrobeW !== currentParams.wardrobeW ||
         prev.wardrobeH !== currentParams.wardrobeH ||
         prev.wardrobeD !== currentParams.wardrobeD ||
@@ -705,6 +804,7 @@ export function createLiveCameraAR3D(canvasEl, { onDistanceChange, onWallAngleCh
       widthM: wW,
       heightM: wH,
       depthM: wD,
+      customTemplate: state.customTemplate || null,
       onTextureReady: renderOnce,
     });
     wardrobeHolder.add(wardrobeGroup);
