@@ -533,11 +533,17 @@ body.is-locked .app-shell {
   color: var(--text);
   font: inherit;
   font-size: 15px;
+  -webkit-appearance: none;
+  -moz-appearance: none;
   appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23211e1a' d='M1.4 0L6 4.6 10.6 0 12 1.4l-6 6-6-6z'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 14px center;
   cursor: pointer;
+}
+
+.view-select::-ms-expand {
+  display: none;
 }
 
 .room-canvas-card {
@@ -697,9 +703,13 @@ body.is-locked .app-shell {
   pointer-events: none;
 }
 
+.ar-hint-banner[hidden] {
+  display: none;
+}
+
 .ar-toast {
   position: absolute;
-  top: calc(max(12px, env(safe-area-inset-top)) + 78px);
+  top: calc(max(12px, env(safe-area-inset-top)) + 44px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 5;
