@@ -6,6 +6,7 @@
   "description": "Веб-приложение примерки шкафа с AR для Android (Scene Viewer) и iPhone (AR Quick Look)",
   "scripts": {
     "generate-models": "node scripts/generate-models.mjs",
-    "serve": "node scripts/serve.mjs"
+    "serve": "node scripts/serve.mjs",
+    "test": "node scripts/test-app.mjs"
   }
 }

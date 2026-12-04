@@ -67,7 +67,6 @@ function initApp() {
   const nichePanel = document.getElementById("niche-panel");
   const modeTabs = Array.from(document.querySelectorAll(".mode-tab"));
 
-  const primaryFitBtn = document.getElementById("primary-fit-btn");
   const nativeArBtn = document.getElementById("native-ar-btn");
   const iosAnchor = document.getElementById("ios-ar-anchor");
   const arDesktopSheet = document.getElementById("ar-desktop-sheet");
@@ -77,12 +76,12 @@ function initApp() {
 
   const photoInput = document.getElementById("photo-input");
   const galleryInput = document.getElementById("gallery-input");
-  const cameraPhotoBtn = document.getElementById("camera-photo-btn");
-  const galleryPhotoBtn = document.getElementById("gallery-photo-btn");
   const savePhotoBtn = document.getElementById("save-photo-btn");
   const scaleInput = document.getElementById("photo-scale");
   const angleInput = document.getElementById("photo-angle");
   const lightInput = document.getElementById("photo-light");
+
+  let activeRoomObjectUrl = null;
 
   function showToast(text) {
     statusToast.textContent = text;
@@ -140,7 +139,6 @@ function initApp() {
 
     configPanel.hidden = isNiche;
     nichePanel.hidden = !isNiche;
-    primaryFitBtn.textContent = isPhoto ? "Фото своей стены" : "Примерить на фото стены";
 
     layoutWardrobe();
   }
@@ -225,33 +223,128 @@ function initApp() {
     layoutWardrobe();
   });
 
-  function loadWallPhoto(file) {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        roomPhotoEl.src = reader.result;
-        state.photo.hasUserPhoto = true;
-        state.photo.offsetX = 0;
-        state.photo.offsetY = 0;
-        state.photo.scale = 1;
-        state.photo.angle = 0;
-        state.photo.light = 1;
-        scaleInput.value = "1";
-        angleInput.value = "0";
-        lightInput.value = "1";
-        state.mode = "photo";
-        syncModeUI();
-        showToast("");
-      }
-    };
-    reader.readAsDataURL(file);
+  function setRoomPhotoObjectUrl(nextUrl) {
+    if (activeRoomObjectUrl) {
+      URL.revokeObjectURL(activeRoomObjectUrl);
+    }
+    activeRoomObjectUrl = nextUrl;
+    roomPhotoEl.src = nextUrl;
   }
 
-  cameraPhotoBtn.addEventListener("click", () => photoInput.click());
-  galleryPhotoBtn.addEventListener("click", () => galleryInput.click());
-  photoInput.addEventListener("change", () => loadWallPhoto(photoInput.files?.[0]));
-  galleryInput.addEventListener("change", () => loadWallPhoto(galleryInput.files?.[0]));
+  function decodeFileViaImageElement(file) {
+    return new Promise((resolve, reject) => {
+      const tempUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(tempUrl);
+        resolve(img);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(tempUrl);
+        reject(new Error("Image decode failed"));
+      };
+      img.src = tempUrl;
+    });
+  }
+
+  async function downscalePhotoToObjectUrl(file) {
+    const MAX_SIDE = 1600;
+    let source = null;
+
+    try {
+      if (typeof createImageBitmap === "function") {
+        source = await createImageBitmap(file, { imageOrientation: "from-image" });
+      }
+    } catch {
+      source = null;
+    }
+
+    if (!source) {
+      source = await decodeFileViaImageElement(file);
+    }
+
+    const srcW = source.width || source.naturalWidth || 0;
+    const srcH = source.height || source.naturalHeight || 0;
+    if (!srcW || !srcH) {
+      if (typeof source.close === "function") source.close();
+      throw new Error("Empty image dimensions");
+    }
+
+    const ratio = Math.min(1, MAX_SIDE / Math.max(srcW, srcH));
+    const dstW = Math.max(1, Math.round(srcW * ratio));
+    const dstH = Math.max(1, Math.round(srcH * ratio));
+
+    const offscreen = document.createElement("canvas");
+    offscreen.width = dstW;
+    offscreen.height = dstH;
+    const ctx = offscreen.getContext("2d");
+    ctx.drawImage(source, 0, 0, dstW, dstH);
+
+    if (typeof source.close === "function") {
+      source.close();
+    }
+
+    const blob = await new Promise((resolve) =>
+      offscreen.toBlob((b) => resolve(b), "image/jpeg", 0.88)
+    );
+    if (!blob) {
+      return URL.createObjectURL(file);
+    }
+    return URL.createObjectURL(blob);
+  }
+
+  async function loadWallPhoto(inputEl) {
+    const file = inputEl?.files?.[0];
+    if (!file) return;
+
+    showToast("Загружаем фото...");
+    try {
+      let nextUrl;
+      try {
+        nextUrl = await downscalePhotoToObjectUrl(file);
+      } catch {
+        nextUrl = URL.createObjectURL(file);
+      }
+
+      await new Promise((resolve, reject) => {
+        const onLoad = () => {
+          roomPhotoEl.removeEventListener("load", onLoad);
+          roomPhotoEl.removeEventListener("error", onErr);
+          resolve();
+        };
+        const onErr = () => {
+          roomPhotoEl.removeEventListener("load", onLoad);
+          roomPhotoEl.removeEventListener("error", onErr);
+          reject(new Error("roomPhoto load error"));
+        };
+        roomPhotoEl.addEventListener("load", onLoad);
+        roomPhotoEl.addEventListener("error", onErr);
+        setRoomPhotoObjectUrl(nextUrl);
+      });
+
+      state.photo.hasUserPhoto = true;
+      state.photo.offsetX = 0;
+      state.photo.offsetY = 0;
+      state.photo.scale = 1;
+      state.photo.angle = 0;
+      state.photo.light = 1;
+      scaleInput.value = "1";
+      angleInput.value = "0";
+      lightInput.value = "1";
+      state.mode = "photo";
+      syncModeUI();
+      showToast("Фото стены загружено — двигайте шкаф пальцем.");
+    } catch {
+      showToast("Не удалось открыть это фото. Попробуйте обычное фото JPG/PNG из галереи.");
+    } finally {
+      if (inputEl) {
+        inputEl.value = "";
+      }
+    }
+  }
+
+  photoInput.addEventListener("change", () => loadWallPhoto(photoInput));
+  galleryInput.addEventListener("change", () => loadWallPhoto(galleryInput));
 
   // Save photorealistic composite image (room wall photo + shadow + lighting-matched wardrobe)
   savePhotoBtn.addEventListener("click", async () => {
@@ -346,7 +439,7 @@ function initApp() {
     }, "image/png");
   });
 
-  // Top mode switching & CTA
+  // Top mode switching
   modeTabs.forEach((tab) => {
     tab.addEventListener("click", () => {
       state.mode = tab.dataset.mode;
@@ -354,17 +447,6 @@ function initApp() {
       showToast("");
       syncModeUI();
     });
-  });
-
-  primaryFitBtn.addEventListener("click", () => {
-    arDesktopSheet.hidden = true;
-    showToast("");
-    if (state.mode === "photo") {
-      photoInput.click();
-    } else {
-      state.mode = "photo";
-      syncModeUI();
-    }
   });
 
   // Native AR 1:1 router

@@ -74,8 +74,19 @@
             Двигайте шкаф пальцем · Щипок — масштаб
           </div>
 
-          <input id="photo-input" type="file" accept="image/*" capture="environment" hidden />
-          <input id="gallery-input" type="file" accept="image/*" hidden />
+          <input
+            id="photo-input"
+            class="sr-only-file"
+            type="file"
+            accept="image/*"
+            capture="environment"
+          />
+          <input
+            id="gallery-input"
+            class="sr-only-file"
+            type="file"
+            accept="image/*"
+          />
         </section>
 
         <div id="photo-controls" class="photo-toolbar">
@@ -95,12 +106,12 @@
           </div>
 
           <div class="photo-actions">
-            <button type="button" id="camera-photo-btn" class="stage-btn stage-btn-primary">
+            <label for="photo-input" id="camera-photo-btn" class="stage-btn stage-btn-primary">
               Фото своей стены
-            </button>
-            <button type="button" id="gallery-photo-btn" class="stage-btn">
+            </label>
+            <label for="gallery-input" id="gallery-photo-btn" class="stage-btn">
               Из галереи
-            </button>
+            </label>
             <button type="button" id="save-photo-btn" class="stage-btn stage-btn-accent">
               Сохранить фото
             </button>
@@ -110,9 +121,9 @@
 
       <section class="dock">
         <div class="cta-row">
-          <button type="button" id="primary-fit-btn" class="btn btn-primary">
-            Фото своей стены
-          </button>
+          <label for="gallery-input" id="primary-photo-label" class="btn btn-primary">
+            Выбрать / снять фото стены
+          </label>
           <button type="button" id="native-ar-btn" class="btn btn-secondary">
             Открыть в AR (1:1)
           </button>
