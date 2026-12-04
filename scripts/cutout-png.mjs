@@ -186,8 +186,18 @@ function isNeutralLightShadow(rgba, idx, bg) {
   return min >= 224 && max - min <= 14;
 }
 
+function isCoolGrayBackdrop(rgba, idx) {
+  const o = idx * 4;
+  const r = rgba[o];
+  const g = rgba[o + 1];
+  const b = rgba[o + 2];
+  const min = Math.min(r, g, b);
+  const max = Math.max(r, g, b);
+  return b - r >= -1 && min >= 145 && max - min <= 18;
+}
+
 function cutoutWardrobe(srcPath, dstPath, options) {
-  const { tolerance, padPx = 4 } = options;
+  const { tolerance, padPx = 4, coolGray = false } = options;
   const buf = fs.readFileSync(srcPath);
   const { width, height, rgba } = decodePng(buf);
 
@@ -215,7 +225,11 @@ function cutoutWardrobe(srcPath, dstPath, options) {
   let tail = 0;
 
   function matchesBg(idx) {
-    return colorDist(rgba, idx, bg) <= tolerance || isNeutralLightShadow(rgba, idx, bg);
+    return (
+      colorDist(rgba, idx, bg) <= tolerance ||
+      isNeutralLightShadow(rgba, idx, bg) ||
+      (coolGray && isCoolGrayBackdrop(rgba, idx))
+    );
   }
 
   function trySeed(idx) {
@@ -356,6 +370,8 @@ function cutoutWardrobe(srcPath, dstPath, options) {
 function main() {
   fs.mkdirSync(outDir, { recursive: true });
   const jobs = [
+    { name: "loft", tolerance: 34 },
+    { name: "cream", tolerance: 18, coolGray: true },
     { name: "walnut", tolerance: 30 },
     { name: "oak", tolerance: 30 },
     { name: "white", tolerance: 14 },
@@ -365,7 +381,11 @@ function main() {
   for (const job of jobs) {
     const src = path.join(stagingDir, `${job.name}.png`);
     const dst = path.join(outDir, `wardrobe-${job.name}.png`);
-    const info = cutoutWardrobe(src, dst, { tolerance: job.tolerance, padPx: 4 });
+    const info = cutoutWardrobe(src, dst, {
+      tolerance: job.tolerance,
+      padPx: 4,
+      coolGray: !!job.coolGray,
+    });
     console.log(`Cutout wardrobe-${job.name}.png:`, info);
   }
 }

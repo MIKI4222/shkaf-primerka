@@ -24,15 +24,25 @@ function main() {
 
   for (const img of [
     "assets/demo-room.png",
+    "assets/wardrobe-loft.png",
+    "assets/wardrobe-cream.png",
     "assets/wardrobe-walnut.png",
     "assets/wardrobe-oak.png",
-    "assets/wardrobe-white.png",
     "assets/wardrobe-graphite.png",
   ]) {
     assertFile(img, 10000);
   }
 
-  assertFile("models/wardrobe.glb", 1000);
+  for (const glb of [
+    "models/wardrobe.glb",
+    "models/wardrobe-loft.glb",
+    "models/wardrobe-cream.glb",
+    "models/wardrobe-walnut.glb",
+    "models/wardrobe-oak.glb",
+    "models/wardrobe-graphite.glb",
+  ]) {
+    assertFile(glb, 10000);
+  }
   assertFile("models/wardrobe.usdz", 1000);
 
   // 2. Verify HTML uses Android-safe <label for="..."> triggers and sr-only-file inputs without hidden attr

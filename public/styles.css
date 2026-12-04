@@ -477,6 +477,14 @@ body {
   border: 1px solid rgba(0, 0, 0, 0.16);
 }
 
+.swatch-loft {
+  background: linear-gradient(135deg, #3c2f27 0%, #c8964f 50%, #2b221c 100%);
+}
+
+.swatch-cream {
+  background: linear-gradient(135deg, #dfd4c5 0%, #c5ab73 55%, #cfc2b1 100%);
+}
+
 .swatch-walnut {
   background: linear-gradient(135deg, #7c4f2b, #4f3018);
 }

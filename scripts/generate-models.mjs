@@ -5,6 +5,15 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, "..");
 const outDir = path.join(projectRoot, "public", "models");
+const assetsDir = path.join(projectRoot, "public", "assets");
+
+const TEXTURED_VARIANTS = [
+  { name: "loft", carcassColor: [0.24, 0.18, 0.14, 1.0], title: "Wardrobe_Loft_180x240x60" },
+  { name: "cream", carcassColor: [0.85, 0.80, 0.74, 1.0], title: "Wardrobe_Cream_180x240x60" },
+  { name: "walnut", carcassColor: [0.35, 0.22, 0.13, 1.0], title: "Wardrobe_Walnut_180x240x60" },
+  { name: "oak", carcassColor: [0.76, 0.62, 0.45, 1.0], title: "Wardrobe_Oak_180x240x60" },
+  { name: "graphite", carcassColor: [0.18, 0.20, 0.23, 1.0], title: "Wardrobe_Graphite_180x240x60" },
+];
 
 // Wardrobe «Орех» test model dimensions in meters:
 // Width (X): 1.80 m [-0.90 .. +0.90]
@@ -305,6 +314,148 @@ function buildGlb(parts) {
   return Buffer.concat([header, jsonHeader, jsonBuf, binHeader, binBuffer]);
 }
 
+function buildTexturedGlb(carcassColor, pngBuffer, nodeName) {
+  const carcassGeom = createBoxGeometry(-0.9, 0.0, -0.3, 0.9, 2.4, 0.299);
+  const facadePos = [-0.9, 0.0, 0.3,  0.9, 0.0, 0.3,  0.9, 2.4, 0.3,  -0.9, 2.4, 0.3];
+  const facadeNorm = [0, 0, 1,  0, 0, 1,  0, 0, 1,  0, 0, 1];
+  const facadeUv = [0, 1,  1, 1,  1, 0,  0, 0];
+  const facadeIdx = [0, 1, 2, 0, 2, 3];
+
+  const cPosBuf = Buffer.from(new Float32Array(carcassGeom.positions).buffer);
+  const cNormBuf = Buffer.from(new Float32Array(carcassGeom.normals).buffer);
+  const cIdxRaw = Buffer.from(new Uint16Array(carcassGeom.indices).buffer);
+  const cIdxPad = (4 - (cIdxRaw.length % 4)) % 4;
+  const cIdxBuf = cIdxPad ? Buffer.concat([cIdxRaw, Buffer.alloc(cIdxPad)]) : cIdxRaw;
+
+  const fPosBuf = Buffer.from(new Float32Array(facadePos).buffer);
+  const fNormBuf = Buffer.from(new Float32Array(facadeNorm).buffer);
+  const fUvBuf = Buffer.from(new Float32Array(facadeUv).buffer);
+  const fIdxRaw = Buffer.from(new Uint16Array(facadeIdx).buffer);
+  const fIdxPad = (4 - (fIdxRaw.length % 4)) % 4;
+  const fIdxBuf = fIdxPad ? Buffer.concat([fIdxRaw, Buffer.alloc(fIdxPad)]) : fIdxRaw;
+
+  const pngPad = (4 - (pngBuffer.length % 4)) % 4;
+  const pngPadded = pngPad ? Buffer.concat([pngBuffer, Buffer.alloc(pngPad)]) : pngBuffer;
+
+  const bufferViews = [];
+  const binChunks = [];
+  let offset = 0;
+
+  const pushView = (buf, byteLen, target) => {
+    const idx = bufferViews.length;
+    const view = { buffer: 0, byteOffset: offset, byteLength: byteLen };
+    if (target !== undefined) view.target = target;
+    bufferViews.push(view);
+    binChunks.push(buf);
+    offset += buf.length;
+    return idx;
+  };
+
+  const cPosView = pushView(cPosBuf, cPosBuf.length, 34962);
+  const cNormView = pushView(cNormBuf, cNormBuf.length, 34962);
+  const cIdxView = pushView(cIdxBuf, cIdxRaw.length, 34963);
+
+  const fPosView = pushView(fPosBuf, fPosBuf.length, 34962);
+  const fNormView = pushView(fNormBuf, fNormBuf.length, 34962);
+  const fUvView = pushView(fUvBuf, fUvBuf.length, 34962);
+  const fIdxView = pushView(fIdxBuf, fIdxRaw.length, 34963);
+
+  const pngView = pushView(pngPadded, pngBuffer.length, undefined);
+
+  const binBuffer = Buffer.concat(binChunks);
+
+  const accessors = [
+    {
+      bufferView: cPosView,
+      componentType: 5126,
+      count: 24,
+      type: "VEC3",
+      min: [-0.9, 0.0, -0.3],
+      max: [0.9, 2.4, 0.299],
+    },
+    { bufferView: cNormView, componentType: 5126, count: 24, type: "VEC3" },
+    { bufferView: cIdxView, componentType: 5123, count: 36, type: "SCALAR" },
+    {
+      bufferView: fPosView,
+      componentType: 5126,
+      count: 4,
+      type: "VEC3",
+      min: [-0.9, 0.0, 0.3],
+      max: [0.9, 2.4, 0.3],
+    },
+    { bufferView: fNormView, componentType: 5126, count: 4, type: "VEC3" },
+    { bufferView: fUvView, componentType: 5126, count: 4, type: "VEC2" },
+    { bufferView: fIdxView, componentType: 5123, count: 6, type: "SCALAR" },
+  ];
+
+  const gltf = {
+    asset: { version: "2.0", generator: "shkaf-primerka textured glb generator" },
+    scene: 0,
+    scenes: [{ name: "WardrobeScene", nodes: [0] }],
+    nodes: [{ name: nodeName, mesh: 0 }],
+    meshes: [
+      {
+        name: "WardrobeTexturedMesh",
+        primitives: [
+          { attributes: { POSITION: 0, NORMAL: 1 }, indices: 2, material: 0 },
+          {
+            attributes: { POSITION: 3, NORMAL: 4, TEXCOORD_0: 5 },
+            indices: 6,
+            material: 1,
+          },
+        ],
+      },
+    ],
+    materials: [
+      {
+        name: "Carcass",
+        pbrMetallicRoughness: {
+          baseColorFactor: carcassColor,
+          metallicFactor: 0.0,
+          roughnessFactor: 0.68,
+        },
+      },
+      {
+        name: "FacadeTextured",
+        alphaMode: "BLEND",
+        pbrMetallicRoughness: {
+          baseColorTexture: { index: 0 },
+          metallicFactor: 0.05,
+          roughnessFactor: 0.55,
+        },
+      },
+    ],
+    samplers: [{ magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 }],
+    images: [{ bufferView: pngView, mimeType: "image/png" }],
+    textures: [{ sampler: 0, source: 0 }],
+    buffers: [{ byteLength: binBuffer.length }],
+    bufferViews,
+    accessors,
+  };
+
+  let jsonBuf = Buffer.from(JSON.stringify(gltf), "utf8");
+  const jsonPad = (4 - (jsonBuf.length % 4)) % 4;
+  if (jsonPad > 0) {
+    jsonBuf = Buffer.concat([jsonBuf, Buffer.alloc(jsonPad, 0x20)]);
+  }
+
+  const totalLength = 12 + 8 + jsonBuf.length + 8 + binBuffer.length;
+  const header = Buffer.alloc(12);
+  header.writeUInt32LE(0x46546c67, 0);
+  header.writeUInt32LE(2, 4);
+  header.writeUInt32LE(totalLength, 8);
+
+  const jsonHeader = Buffer.alloc(8);
+  jsonHeader.writeUInt32LE(jsonBuf.length, 0);
+  jsonHeader.writeUInt32LE(0x4e4f534a, 4);
+
+  const binHeader = Buffer.alloc(8);
+  binHeader.writeUInt32LE(binBuffer.length, 0);
+  binHeader.writeUInt32LE(0x004e4942, 4);
+
+  return Buffer.concat([header, jsonHeader, jsonBuf, binHeader, binBuffer]);
+}
+
 function formatTuple3(arr) {
   return `(${arr.map((n) => Number(n.toFixed(4))).join(", ")})`;
 }
@@ -466,7 +617,7 @@ function buildUsdz(usdaBuffer, entryName = "wardrobe.usda") {
   return Buffer.concat([localHeader, nameBuf, extraBuf, usdaBuffer, cdHeader, nameBuf, eocd]);
 }
 
-function validateGlb(glbBuf) {
+function validateGlb(glbBuf, expectTexture = false) {
   const magic = glbBuf.readUInt32LE(0);
   const version = glbBuf.readUInt32LE(4);
   const length = glbBuf.readUInt32LE(8);
@@ -481,6 +632,14 @@ function validateGlb(glbBuf) {
   }
 
   const gltf = JSON.parse(glbBuf.subarray(20, 20 + jsonLen).toString("utf8"));
+  if (expectTexture) {
+    if (!gltf.images?.[0] || gltf.images[0].mimeType !== "image/png") {
+      throw new Error("Expected embedded PNG image in textured GLB");
+    }
+    if (!gltf.textures || gltf.textures.length !== 1) {
+      throw new Error("Expected 1 texture in textured GLB");
+    }
+  }
   const min = [Infinity, Infinity, Infinity];
   const max = [-Infinity, -Infinity, -Infinity];
   for (const acc of gltf.accessors) {
@@ -527,19 +686,28 @@ function main() {
   fs.mkdirSync(outDir, { recursive: true });
   const parts = buildWardrobeParts();
 
-  const glbBuf = buildGlb(parts);
-  const glbPath = path.join(outDir, "wardrobe.glb");
-  fs.writeFileSync(glbPath, glbBuf);
-  const glbReport = validateGlb(glbBuf);
+  console.log("Generated and verified 3D models:");
+  for (const v of TEXTURED_VARIANTS) {
+    const pngPath = path.join(assetsDir, `wardrobe-${v.name}.png`);
+    const pngBuffer = fs.readFileSync(pngPath);
+    const glbBuf = buildTexturedGlb(v.carcassColor, pngBuffer, v.title);
+    const glbPath = path.join(outDir, `wardrobe-${v.name}.glb`);
+    fs.writeFileSync(glbPath, glbBuf);
+    const report = validateGlb(glbBuf, true);
+    console.log(` - GLB (${v.name}):`, glbPath, report);
+
+    if (v.name === "loft") {
+      const defaultGlbPath = path.join(outDir, "wardrobe.glb");
+      fs.writeFileSync(defaultGlbPath, glbBuf);
+      console.log(" - GLB (default copy):", defaultGlbPath, report.byteLength, "bytes");
+    }
+  }
 
   const usdaBuf = buildUsda(parts);
   const usdzBuf = buildUsdz(usdaBuf, "wardrobe.usda");
   const usdzPath = path.join(outDir, "wardrobe.usdz");
   fs.writeFileSync(usdzPath, usdzBuf);
   const usdzReport = validateUsdz(usdzBuf);
-
-  console.log("Generated and verified 3D models:");
-  console.log(" - GLB :", glbPath, glbReport);
   console.log(" - USDZ:", usdzPath, usdzReport);
 }
 

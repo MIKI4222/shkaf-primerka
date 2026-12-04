@@ -1,27 +1,36 @@
 const WIDTH_OPTIONS = [120, 150, 180, 200, 240];
 
 const MODELS = {
+  loft: {
+    label: "Лофт с подсветкой",
+    src: "./assets/wardrobe-loft.png",
+    glb: "./models/wardrobe-loft.glb",
+  },
+  cream: {
+    label: "Кашемир и латунь",
+    src: "./assets/wardrobe-cream.png",
+    glb: "./models/wardrobe-cream.glb",
+  },
   walnut: {
     label: "Орех реечный",
     src: "./assets/wardrobe-walnut.png",
+    glb: "./models/wardrobe-walnut.glb",
   },
   oak: {
     label: "Дуб с зеркалом",
     src: "./assets/wardrobe-oak.png",
-  },
-  white: {
-    label: "Белый матовый",
-    src: "./assets/wardrobe-white.png",
+    glb: "./models/wardrobe-oak.glb",
   },
   graphite: {
     label: "Графит",
     src: "./assets/wardrobe-graphite.png",
+    glb: "./models/wardrobe-graphite.glb",
   },
 };
 
 const state = {
   mode: "photo", // "photo" | "catalog" | "niche"
-  model: "walnut",
+  model: "loft",
   width: 180,
   height: 240,
   depth: 60,
@@ -45,7 +54,8 @@ function detectPlatform() {
 }
 
 function buildAndroidIntentUrl() {
-  const absoluteGlb = new URL("./models/wardrobe.glb", window.location.href).href;
+  const glbPath = MODELS[state.model].glb || "./models/wardrobe.glb";
+  const absoluteGlb = new URL(glbPath, window.location.href).href;
   const fallback = encodeURIComponent(window.location.href);
   const encodedGlb = encodeURIComponent(absoluteGlb);
   const title = encodeURIComponent(MODELS[state.model].label);
