@@ -628,8 +628,8 @@ export function createLiveCameraAR3D(canvasEl, { onDistanceChange, onWallAngleCh
   renderer.setClearColor(0x000000, 0);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(58, 1, 0.05, 35);
-  const EYE_HEIGHT_M = 1.42;
+  const camera = new THREE.PerspectiveCamera(72, 1, 0.05, 35);
+  const EYE_HEIGHT_M = 1.2;
 
   const hemi = new THREE.HemisphereLight(0xffffff, 0xcabfb0, 1.35);
   scene.add(hemi);
@@ -660,10 +660,10 @@ export function createLiveCameraAR3D(canvasEl, { onDistanceChange, onWallAngleCh
     nicheH: 250,
     nicheD: 70,
     fits: true,
-    distM: 3.1,
+    distM: 3.6,
     wallAngleDeg: 0,
     panX: 0,
-    floorOffsetY: -0.12,
+    floorOffsetY: 0,
     showGuides: true,
     gyroEnabled: true,
     gyroBaselineBeta: null,
@@ -680,7 +680,9 @@ export function createLiveCameraAR3D(canvasEl, { onDistanceChange, onWallAngleCh
     if (canvasEl.width !== Math.round(w * renderer.getPixelRatio()) || canvasEl.height !== Math.round(h * renderer.getPixelRatio())) {
       renderer.setSize(w, h, false);
     }
-    camera.aspect = w / h;
+    const aspect = w / h;
+    camera.aspect = aspect;
+    camera.fov = aspect < 1 ? 72 : 54;
     camera.updateProjectionMatrix();
   }
 
@@ -754,12 +756,12 @@ export function createLiveCameraAR3D(canvasEl, { onDistanceChange, onWallAngleCh
     resize();
     camera.position.set(0, EYE_HEIGHT_M, state.distM);
 
-    let targetPitchDeg = -3;
+    let targetPitchDeg = 0;
     if (state.gyroEnabled && state.gyroCurrentBeta !== null && state.gyroBaselineBeta !== null) {
       // On portrait smartphone held upright (~75-85 deg beta), tilting down decreases beta
       const deltaBeta = THREE.MathUtils.clamp(state.gyroCurrentBeta - state.gyroBaselineBeta, -32, 32);
       state.smoothedPitchDeg += (deltaBeta * 0.75 - state.smoothedPitchDeg) * 0.18;
-      targetPitchDeg = -3 + state.smoothedPitchDeg;
+      targetPitchDeg = state.smoothedPitchDeg;
     } else {
       state.smoothedPitchDeg = 0;
     }
@@ -861,11 +863,25 @@ export function createLiveCameraAR3D(canvasEl, { onDistanceChange, onWallAngleCh
         }
       }
 
-      const defaultDist = THREE.MathUtils.clamp((initialParams.roomL || 420) / 100 - 0.8, 2.0, 4.5);
+      resize();
+      const spanM = Math.max(initialParams.nicheW || 200, initialParams.wardrobeW || 180) / 100;
+      const halfVRad = THREE.MathUtils.degToRad(camera.fov / 2);
+      const halfHTan = Math.tan(halfVRad) * camera.aspect;
+      const minWidthDist = (spanM * 1.26) / (2 * Math.max(0.22, halfHTan));
+      const minHeightDist = (((initialParams.roomH || 260) / 100 - EYE_HEIGHT_M) * 1.5) / Math.tan(halfVRad);
+      const roomBasedDist = (initialParams.roomL || 420) / 100 - 0.6;
+      const defaultDist = THREE.MathUtils.clamp(
+        Math.max(roomBasedDist, minWidthDist, minHeightDist),
+        2.2,
+        5.8
+      );
       state = {
         ...state,
         ...initialParams,
-        distM: initialParams.distM ?? defaultDist,
+        distM: defaultDist,
+        panX: 0,
+        floorOffsetY: 0,
+        wallAngleDeg: 0,
         active: true,
         gyroBaselineBeta: null,
         gyroCurrentBeta: null,
@@ -911,7 +927,7 @@ export function createLiveCameraAR3D(canvasEl, { onDistanceChange, onWallAngleCh
 
     resetPlacement() {
       state.panX = 0;
-      state.floorOffsetY = -0.12;
+      state.floorOffsetY = 0;
       state.wallAngleDeg = 0;
       state.gyroBaselineBeta = state.gyroCurrentBeta;
       renderOnce();

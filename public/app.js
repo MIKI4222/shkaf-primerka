@@ -135,6 +135,7 @@ function initApp() {
   const closeCameraBtn = document.getElementById("close-camera-btn");
   const arFitPillEl = document.getElementById("ar-fit-pill");
   const toggleGuidesBtn = document.getElementById("toggle-guides-btn");
+  const arHintBannerEl = document.getElementById("ar-hint-banner");
   const statusToast = document.getElementById("status-toast");
 
   const arDistSlider = document.getElementById("ar-dist-slider");
@@ -210,9 +211,15 @@ function initApp() {
     clearTimeout(toastTimer);
     statusToast.textContent = text;
     statusToast.hidden = !text;
+    if (arHintBannerEl) {
+      arHintBannerEl.hidden = Boolean(text);
+    }
     if (text && timeoutMs > 0) {
       toastTimer = window.setTimeout(() => {
         statusToast.hidden = true;
+        if (arHintBannerEl) {
+          arHintBannerEl.hidden = false;
+        }
       }, timeoutMs);
     }
   }
