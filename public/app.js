@@ -465,6 +465,28 @@ function initApp() {
   async function openArModal() {
     if (!validateAndApply({ strict: true })) return;
 
+    // Request camera immediately inside the user gesture before any other awaits (required on mobile Safari/Chrome)
+    const canUseCamera =
+      Boolean(navigator.mediaDevices) && typeof navigator.mediaDevices.getUserMedia === "function";
+    let cameraPromise = null;
+    if (canUseCamera) {
+      cameraPromise = navigator.mediaDevices
+        .getUserMedia({
+          video: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 },
+          },
+          audio: false,
+        })
+        .catch((err) => {
+          if (err && (err.name === "NotAllowedError" || err.name === "PermissionDeniedError")) {
+            throw err;
+          }
+          return navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        });
+    }
+
     state.ar.open = true;
     arModalEl.hidden = false;
     document.body.classList.add("ar-open");
@@ -479,30 +501,16 @@ function initApp() {
     arAngleSlider.value = "0";
     arAngleLabel.textContent = "0°";
 
-    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+    if (!cameraPromise) {
       arCaptureLabel.hidden = false;
-      showArToast("Живая видеокамера недоступна в этом браузере — выберите фото вашей стены снизу.", 0);
+      showArToast("Камера недоступна в этом браузере — откройте сайт в Chrome/Safari или загрузите фото стены снизу.", 0);
       return;
     }
 
     showArToast("Включаем камеру...", 2500);
     let stream = null;
     try {
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: { ideal: "environment" },
-            width: { ideal: 1920 },
-            height: { ideal: 1080 },
-          },
-          audio: false,
-        });
-      } catch (err) {
-        if (err && (err.name === "NotAllowedError" || err.name === "PermissionDeniedError")) {
-          throw err;
-        }
-        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-      }
+      stream = await cameraPromise;
 
       if (!state.ar.open) {
         stream.getTracks().forEach((t) => t.stop());
@@ -520,13 +528,22 @@ function initApp() {
         // Ignore autoplay promise quirks when muted + playsinline are set
       }
       showArToast("Наведите камеру на стену: совместите линию пола с плинтусом.", 4000);
-    } catch {
+    } catch (err) {
       if (stream) {
         stream.getTracks().forEach((t) => t.stop());
       }
       stopCameraStream();
       arCaptureLabel.hidden = false;
-      showArToast("Разрешите доступ к камере в браузере или загрузите фото вашей стены кнопкой ниже.", 0);
+      const errName = err && err.name ? err.name : "";
+      let msg = "Не удалось включить камеру — проверьте разрешения браузера или загрузите фото стены снизу.";
+      if (errName === "NotAllowedError" || errName === "PermissionDeniedError") {
+        msg = "Доступ к камере запрещён. Нажмите на значок замка в адресной строке и разрешите камеру (или загрузите фото снизу).";
+      } else if (errName === "NotFoundError" || errName === "DevicesNotFoundError") {
+        msg = "Камера не найдена на этом устройстве. Загрузите фото стены кнопкой «Из галереи» снизу.";
+      } else if (errName === "NotReadableError" || errName === "TrackStartError") {
+        msg = "Камера занята другим приложением. Закройте другие программы с камерой и попробуйте снова.";
+      }
+      showArToast(msg, 0);
     }
   }
 
@@ -700,7 +717,9 @@ function initApp() {
         await webXrAr.start(buildSceneSpecs());
         return;
       } catch {
-        // Fall through to Scene Viewer / camera preview
+        // If WebXR fails (e.g. ARCore declined/missing), open the live camera preview right away
+        openArModal();
+        return;
       }
     }
 
@@ -710,7 +729,7 @@ function initApp() {
     }
 
     if (!nativeArAvailable) {
-      describeNativeAr();
+      openArModal();
       return;
     }
     if (apple) {
@@ -719,9 +738,7 @@ function initApp() {
     } else if (android) {
       window.location.href = buildSceneViewerIntent();
     } else {
-      nativeArNote.classList.add("is-warn");
-      nativeArNote.textContent =
-        "Откройте эту страницу на телефоне: AR 1:1 доступен только в мобильном браузере.";
+      openArModal();
     }
   });
 
