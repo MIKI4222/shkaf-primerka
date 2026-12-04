@@ -8,5 +8,8 @@
     "generate-models": "node scripts/generate-models.mjs",
     "serve": "node scripts/serve.mjs",
     "test": "node scripts/test-app.mjs"
+  },
+  "devDependencies": {
+    "three": "^0.160.0"
   }
 }

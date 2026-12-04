@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Шкаф «Орех» — видеопрезентация</title>
+    <link rel="stylesheet" href="../styles.css" />
+  </head>
+  <body class="is-locked">
+    <div id="access-gate" class="access-gate" role="dialog" aria-modal="true" aria-labelledby="access-title">
+      <div class="access-card">
+        <h1 id="access-title" class="access-title">Примерка шкафа</h1>
+        <p class="access-subtitle">Введите код доступа для просмотра презентации</p>
+        <form id="access-form" class="access-form" novalidate>
+          <label class="field-label" for="access-code-input">Код доступа</label>
+          <input
+            id="access-code-input"
+            class="access-input"
+            type="password"
+            autocomplete="current-password"
+            autocapitalize="off"
+            autocorrect="off"
+            spellcheck="false"
+            maxlength="64"
+            placeholder="Введите код доступа"
+            required
+          />
+          <button type="submit" id="access-submit-btn" class="btn btn-primary">
+            Открыть презентацию
+          </button>
+        </form>
+        <p id="access-error" class="access-error" role="alert" hidden>
+          Неверный код доступа. Проверьте код и попробуйте снова.
+        </p>
+      </div>
+    </div>
+
+    <div class="app-shell presentation-shell">
+      <header class="site-header">
+        <a href="../" class="site-brand">Примерка шкафа</a>
+        <button type="button" id="logout-btn" class="link-btn">Выйти</button>
+      </header>
+
+      <main class="presentation-main">
+        <h1 class="page-heading">Шкаф «Орех» — видеопрезентация</h1>
+
+        <div class="video-card">
+          <video
+            id="presentation-video"
+            class="presentation-video"
+            controls
+            playsinline
+            preload="metadata"
+            src="../presentation.mp4"
+          ></video>
+        </div>
+
+        <div class="presentation-actions">
+          <a href="../" class="btn btn-primary">Открыть примерку шкафа</a>
+        </div>
+      </main>
+    </div>
+
+    <script type="module">
+      const ACCESS_CODE = "K6V_bCvoQg6ckWN07pp8XwHrL_ju6PqJ";
+      const ACCESS_STORAGE_KEY = "shkaf_access_v1";
+
+      const gate = document.getElementById("access-gate");
+      const form = document.getElementById("access-form");
+      const input = document.getElementById("access-code-input");
+      const err = document.getElementById("access-error");
+      const logoutBtn = document.getElementById("logout-btn");
+      const video = document.getElementById("presentation-video");
+
+      function unlock() {
+        err.hidden = true;
+        gate.hidden = true;
+        document.body.classList.remove("is-locked");
+      }
+
+      function lock() {
+        try {
+          window.localStorage.removeItem(ACCESS_STORAGE_KEY);
+        } catch {}
+        if (video && !video.paused) {
+          video.pause();
+        }
+        gate.hidden = false;
+        document.body.classList.add("is-locked");
+      }
+
+      const params = new URLSearchParams(window.location.search);
+      const q = params.get("code");
+      if (q && q.trim() === ACCESS_CODE) {
+        try {
+          window.localStorage.setItem(ACCESS_STORAGE_KEY, ACCESS_CODE);
+          const clean = new URL(window.location.href);
+          clean.searchParams.delete("code");
+          window.history.replaceState(null, "", clean.pathname + clean.search + clean.hash);
+        } catch {}
+        unlock();
+      } else {
+        let saved = null;
+        try {
+          saved = window.localStorage.getItem(ACCESS_STORAGE_KEY);
+        } catch {}
+        if (saved === ACCESS_CODE) {
+          unlock();
+        }
+      }
+
+      input.addEventListener("input", () => {
+        err.hidden = true;
+      });
+
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (input.value.trim() === ACCESS_CODE) {
+          try {
+            window.localStorage.setItem(ACCESS_STORAGE_KEY, ACCESS_CODE);
+          } catch {}
+          input.value = "";
+          unlock();
+          return;
+        }
+        err.hidden = false;
+        input.focus();
+      });
+
+      logoutBtn.addEventListener("click", lock);
+    </script>
+  </body>
+</html>
