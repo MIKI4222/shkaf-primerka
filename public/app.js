@@ -60,6 +60,7 @@ const state = {
   customTemplate: null,
   ar: {
     open: false,
+    frozen: false,
     showGuides: true,
     stream: null,
     distM: 3.4,
@@ -149,6 +150,7 @@ function initApp() {
   const arAngleSlider = document.getElementById("ar-angle-slider");
   const arAngleLabel = document.getElementById("ar-angle-label");
   const arResetBtn = document.getElementById("ar-reset-btn");
+  const arFreezeBtn = document.getElementById("ar-freeze-btn");
   const savePhotoBtn = document.getElementById("save-photo-btn");
   const photoInput = document.getElementById("photo-input");
   const galleryInput = document.getElementById("gallery-input");
@@ -462,8 +464,78 @@ function initApp() {
     cameraVideoEl.hidden = true;
   }
 
-  async function openArModal() {
+  function resetFreezeUi() {
+    state.ar.frozen = false;
+    if (arFreezeBtn) {
+      arFreezeBtn.textContent = "Зафиксировать стену";
+      arFreezeBtn.classList.remove("is-frozen");
+    }
+  }
+
+  async function toggleFreezeWall() {
+    if (state.ar.frozen) {
+      resetFreezeUi();
+      if (state.ar.stream) {
+        arWallPhotoEl.hidden = true;
+        cameraVideoEl.hidden = false;
+        try {
+          await cameraVideoEl.play();
+        } catch {}
+        showArToast("Живая камера снова включена.", 2500);
+      } else {
+        openArModal();
+      }
+      return;
+    }
+
+    if (!state.ar.stream || !cameraVideoEl.videoWidth || !cameraVideoEl.videoHeight) {
+      showArToast("Камера не активна — выберите фото стены кнопкой «Из галереи».", 3500);
+      return;
+    }
+
+    const c = document.createElement("canvas");
+    c.width = cameraVideoEl.videoWidth;
+    c.height = cameraVideoEl.videoHeight;
+    c.getContext("2d").drawImage(cameraVideoEl, 0, 0, c.width, c.height);
+
+    const blob = await new Promise((resolve) => c.toBlob((b) => resolve(b), "image/jpeg", 0.92));
+    if (!blob) return;
+
+    const nextUrl = URL.createObjectURL(blob);
+    if (activeWallObjectUrl) {
+      URL.revokeObjectURL(activeWallObjectUrl);
+    }
+    activeWallObjectUrl = nextUrl;
+
+    await new Promise((resolve) => {
+      const done = () => {
+        arWallPhotoEl.removeEventListener("load", done);
+        arWallPhotoEl.removeEventListener("error", done);
+        resolve();
+      };
+      arWallPhotoEl.addEventListener("load", done);
+      arWallPhotoEl.addEventListener("error", done);
+      arWallPhotoEl.src = nextUrl;
+    });
+
+    cameraVideoEl.pause();
+    cameraVideoEl.hidden = true;
+    arWallPhotoEl.hidden = false;
+    state.ar.frozen = true;
+    if (arFreezeBtn) {
+      arFreezeBtn.textContent = "Живая камера";
+      arFreezeBtn.classList.add("is-frozen");
+    }
+    showArToast(
+      "Стена зафиксирована! Опустите телефон, подгоните шкаф к стене и нажмите «Сохранить фото».",
+      5500
+    );
+  }
+
+  async function openArModal({ fallbackReason = "" } = {}) {
     if (!validateAndApply({ strict: true })) return;
+
+    resetFreezeUi();
 
     // Request camera immediately inside the user gesture before any other awaits (required on mobile Safari/Chrome)
     const canUseCamera =
@@ -527,7 +599,10 @@ function initApp() {
       } catch {
         // Ignore autoplay promise quirks when muted + playsinline are set
       }
-      showArToast("Наведите камеру на стену: совместите линию пола с плинтусом.", 4000);
+      showArToast(
+        fallbackReason || "Совместите линию пола с плинтусом и нажмите «Зафиксировать стену».",
+        5000
+      );
     } catch (err) {
       if (stream) {
         stream.getTracks().forEach((t) => t.stop());
@@ -549,16 +624,19 @@ function initApp() {
 
   function closeArModal() {
     state.ar.open = false;
+    resetFreezeUi();
     ar3D.stop();
     stopCameraStream();
+    arWallPhotoEl.hidden = true;
     arModalEl.hidden = true;
     document.body.classList.remove("ar-open");
     showArToast("", 0);
     room3D.render();
   }
 
-  openCameraBtn.addEventListener("click", openArModal);
+  openCameraBtn.addEventListener("click", () => openArModal());
   closeCameraBtn.addEventListener("click", closeArModal);
+  if (arFreezeBtn) arFreezeBtn.addEventListener("click", toggleFreezeWall);
 
   window.addEventListener("pagehide", () => {
     if (state.ar.open) closeArModal();
@@ -717,8 +795,11 @@ function initApp() {
         await webXrAr.start(buildSceneSpecs());
         return;
       } catch {
-        // If WebXR fails (e.g. ARCore declined/missing), open the live camera preview right away
-        openArModal();
+        // If WebXR fails (e.g. ARCore declined/missing), open the live camera preview with clear explanation
+        openArModal({
+          fallbackReason:
+            "На этом телефоне нет ARCore — открыт режим камеры. Наведите на стену и нажмите «Зафиксировать стену».",
+        });
         return;
       }
     }
@@ -815,6 +896,7 @@ function initApp() {
     if (!file) return;
 
     stopCameraStream();
+    resetFreezeUi();
     showArToast("Загружаем фото стены...", 0);
     try {
       let nextUrl;

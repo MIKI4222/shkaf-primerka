@@ -74,6 +74,7 @@ function main() {
     "native-ar-btn",
     "xr-overlay",
     "custom-glb-input",
+    "ar-freeze-btn",
   ]) {
     assert.ok(html.includes(`id="${id}"`), `Missing #${id} in index.html`);
   }
