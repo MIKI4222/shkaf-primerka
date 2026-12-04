@@ -48,13 +48,13 @@
         </div>
 
         <div class="viewer-wrap" id="viewer-wrap">
-          <video id="camera-feed" autoplay playsinline muted hidden></video>
+          <video id="camera-feed" playsinline muted hidden></video>
           <model-viewer
             id="wardrobe-viewer"
             src="./models/wardrobe.glb"
             ios-src="./models/wardrobe.usdz#allowsContentScaling=0"
             ar
-            ar-modes="quick-look webxr scene-viewer"
+            ar-modes="webxr scene-viewer quick-look"
             ar-scale="fixed"
             ar-placement="floor"
             camera-controls
@@ -85,6 +85,12 @@
             Выключить камеру
           </button>
         </div>
+
+        <div id="webview-warning" class="alert alert-warning" hidden>
+          <strong>Откройте в Chrome / Safari:</strong> встроенный браузер мессенджеров (Telegram, WhatsApp и др.) часто блокирует камеру. Нажмите меню <code>⋮</code> и выберите <strong>«Открыть в браузере»</strong>.
+        </div>
+
+        <div id="camera-error" class="alert alert-error" role="alert" hidden></div>
 
         <div class="ar-actions">
           <button type="button" id="live-camera-btn" class="btn btn-primary">
