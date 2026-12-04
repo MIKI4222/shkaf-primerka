@@ -3,13 +3,15 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Веб-приложение примерки шкафа с AR для Android (Scene Viewer) и iPhone (AR Quick Look)",
+  "description": "Wardrobe fitting web app: room measurements, 3D scheme and 1:1 AR (Android Scene Viewer, iPhone Quick Look)",
   "scripts": {
-    "generate-models": "node scripts/generate-models.mjs",
     "serve": "node scripts/serve.mjs",
-    "test": "node scripts/test-app.mjs"
+    "test": "node scripts/test-app.mjs && node scripts/test-ar-models.mjs",
+    "trim-facades": "node scripts/trim-facades.mjs",
+    "validate-glb": "node scripts/validate-glb.mjs"
   },
   "devDependencies": {
+    "gltf-validator": "^2.0.0-dev.3.10",
     "three": "^0.160.0"
   }
 }

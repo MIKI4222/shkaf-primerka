@@ -1,0 +1,24 @@
+// Independent spec validation of generated GLB files with the Khronos glTF-Validator.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import validator from "gltf-validator";
+import { buildGlb } from "../public/_worker.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const pub = path.resolve(__dirname, "..", "public");
+
+let failed = false;
+for (const model of ["walnut", "loft", "cream", "oak", "graphite"]) {
+  const png = new Uint8Array(fs.readFileSync(path.join(pub, "assets", "facade", `${model}.png`)));
+  const glb = buildGlb({ model, w: 180, h: 240, d: 60, format: "glb" }, png);
+  const report = await validator.validateBytes(glb);
+  const { numErrors, numWarnings, messages } = report.issues;
+  console.log(model, "errors:", numErrors, "warnings:", numWarnings);
+  if (numErrors > 0) {
+    failed = true;
+    console.log(messages.filter((m) => m.severity === 0));
+  }
+}
+if (failed) process.exit(1);
+console.log("KHRONOS glTF-VALIDATOR: NO ERRORS");

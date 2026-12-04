@@ -22,7 +22,10 @@ function main() {
   assertFile("styles.css", 2000);
   assertFile("app.js", 2000);
   assertFile("wardrobe3d.js", 2000);
+  assertFile("webxr-ar.js", 2000);
   assertFile("vendor/three.module.min.js", 500000);
+  assertFile("vendor/GLTFLoader.js", 50000);
+  assertFile("vendor/BufferGeometryUtils.js", 10000);
   assertFile("presentation/index.html", 1000);
   assertFile("presentation.mp4", 7000000);
 
@@ -36,17 +39,16 @@ function main() {
     assertFile(img, 10000);
   }
 
-  for (const glb of [
-    "models/wardrobe.glb",
-    "models/wardrobe-loft.glb",
-    "models/wardrobe-cream.glb",
-    "models/wardrobe-walnut.glb",
-    "models/wardrobe-oak.glb",
-    "models/wardrobe-graphite.glb",
-  ]) {
-    assertFile(glb, 10000);
+  for (const model of ["walnut", "loft", "cream", "oak", "graphite"]) {
+    assertFile(`assets/facade/${model}.png`, 100000);
   }
-  assertFile("models/wardrobe.usdz", 1000);
+
+  // Native AR is served by the Cloudflare worker (real-size GLB/USDZ on demand)
+  assertFile("_worker.js", 3000);
+  assertFile("_routes.json", 10);
+  assert.ok(!fs.existsSync(path.join(pub, "models")), "static fixed-size models/ folder must be removed");
+  const routes = JSON.parse(fs.readFileSync(path.join(pub, "_routes.json"), "utf8"));
+  assert.ok(routes.include.includes("/ar/*"), "_routes.json must route /ar/* to the worker");
 
   // Ensure fake stock bedroom image is gone
   assert.ok(!fs.existsSync(path.join(pub, "assets/demo-room.png")), "demo-room.png must be removed");
@@ -69,6 +71,9 @@ function main() {
     "ar-modal",
     "ar-3d-canvas",
     "camera-video",
+    "native-ar-btn",
+    "xr-overlay",
+    "custom-glb-input",
   ]) {
     assert.ok(html.includes(`id="${id}"`), `Missing #${id} in index.html`);
   }
@@ -95,15 +100,22 @@ function main() {
   // 4. Verify JS syntax & key capabilities
   const appPath = path.join(pub, "app.js");
   const w3dPath = path.join(pub, "wardrobe3d.js");
+  const xrPath = path.join(pub, "webxr-ar.js");
   execFileSync(process.execPath, ["--check", appPath], { stdio: "inherit" });
   execFileSync(process.execPath, ["--check", w3dPath], { stdio: "inherit" });
+  execFileSync(process.execPath, ["--check", xrPath], { stdio: "inherit" });
 
   const js = fs.readFileSync(appPath, "utf8");
+  assert.ok(js.includes("isWebXrArSupported"), "app.js must check WebXR immersive-ar support");
+  assert.ok(js.includes("parseCustomGlbBuffer"), "app.js must support custom GLB upload");
   assert.ok(js.includes("getUserMedia"), "app.js must use getUserMedia");
   assert.ok(js.includes("facingMode"), "app.js must request environment camera");
   assert.ok(js.includes("ACCESS_CODE"), "app.js must enforce ACCESS_CODE");
   assert.ok(js.includes("shkaf_access_v1"), "app.js must persist access");
   assert.ok(js.includes("createObjectURL"), "app.js must use URL.createObjectURL");
+  assert.ok(js.includes("scene-viewer"), "app.js must launch Google Scene Viewer on Android");
+  assert.ok(js.includes("allowsContentScaling=0"), "app.js must launch AR Quick Look with fixed scale");
+  assert.ok(js.includes("/ar/m/"), "app.js must request size-specific AR models");
   assert.ok(js.includes("createImageBitmap"), "app.js must use createImageBitmap");
   assert.ok(js.includes('inputEl.value = ""'), "app.js must reset file input");
 

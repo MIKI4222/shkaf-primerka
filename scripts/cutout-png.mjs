@@ -390,4 +390,8 @@ function main() {
   }
 }
 
-main();
+export { decodePng, encodePng };
+
+if (process.argv[1] && path.basename(process.argv[1]) === "cutout-png.mjs") {
+  main();
+}

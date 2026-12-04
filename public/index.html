@@ -74,7 +74,21 @@
                 <span class="swatch-dot swatch-graphite"></span>
                 <span>Графит</span>
               </button>
+              <button type="button" id="custom-model-btn" class="swatch-btn" data-model="custom" hidden>
+                <span class="swatch-dot swatch-custom"></span>
+                <span id="custom-model-label">Своя 3D-модель</span>
+              </button>
+              <label for="custom-glb-input" id="custom-glb-label" class="swatch-btn swatch-upload">
+                + Свой 3D (.glb)
+              </label>
             </div>
+            <input
+              id="custom-glb-input"
+              class="sr-only-file"
+              type="file"
+              accept=".glb,.gltf,model/gltf-binary"
+            />
+            <p id="custom-glb-status" class="custom-glb-status" role="status" hidden></p>
 
             <details class="wardrobe-size-details">
               <summary>Изменить габариты самого шкафа (180 × 240 × 60 см)</summary>
@@ -217,10 +231,16 @@
               <button type="submit" id="show-fit-btn" class="btn btn-primary">
                 Показать примерку
               </button>
-              <button type="button" id="open-camera-btn" class="btn btn-camera">
-                Примерить через камеру
+              <button type="button" id="native-ar-btn" class="btn btn-camera">
+                Поставить в комнате (AR 1:1)
+              </button>
+              <button type="button" id="open-camera-btn" class="btn btn-secondary">
+                Предпросмотр по камере с разметкой
               </button>
             </div>
+            <p id="native-ar-note" class="ar-note">
+              AR 1:1 откроет камеру телефона: найдите пол у стены, нажмите на место — шкаф выбранного размера встанет туда и останется на месте, пока вы ходите по комнате.
+            </p>
           </form>
 
           <div id="fit-result" class="fit-result is-ok" aria-live="polite">
@@ -281,18 +301,6 @@
         accept="image/*"
       />
 
-      <a
-        id="ios-ar-anchor"
-        rel="ar"
-        href="./models/wardrobe.usdz#allowsContentScaling=0"
-        hidden
-      >
-        <img
-          src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
-          alt=""
-        />
-      </a>
-
       <div class="ar-top-bar">
         <button type="button" id="close-camera-btn" class="hud-pill">✕ К замерам</button>
         <div id="ar-fit-pill" class="hud-pill hud-fit is-ok">Помещается · 180×240×60</div>
@@ -336,12 +344,42 @@
           <label for="photo-input" id="ar-capture-label" class="hud-action-btn" hidden>
             Камера фото
           </label>
-          <button type="button" id="ios-quicklook-btn" class="hud-action-btn" hidden>
-            AR Quick Look
-          </button>
         </div>
       </div>
     </div>
+
+    <!-- WebXR World-Tracked AR DOM Overlay (Android Chrome) -->
+    <div id="xr-overlay" class="xr-overlay" hidden>
+      <div class="ar-top-bar">
+        <button type="button" id="xr-exit-btn" class="hud-pill">✕ Выйти из AR</button>
+        <div id="xr-status-pill" class="hud-pill hud-fit is-ok">Поиск пола...</div>
+        <button type="button" id="xr-niche-btn" class="hud-pill">Ниша: ВКЛ</button>
+      </div>
+      <div class="xr-bottom-dock">
+        <button type="button" id="xr-place-btn" class="hud-action-btn hud-action-primary">
+          Поставить сюда
+        </button>
+        <div id="xr-placed-actions" class="xr-placed-actions" hidden>
+          <button type="button" id="xr-rot-left" class="hud-action-btn">↺ −15°</button>
+          <button type="button" id="xr-rot-right" class="hud-action-btn">↻ +15°</button>
+          <button type="button" id="xr-reposition-btn" class="hud-action-btn">Переставить</button>
+        </div>
+      </div>
+    </div>
+
+    <a
+      id="ios-ar-anchor"
+      class="ar-anchor-offscreen"
+      rel="ar"
+      href="#"
+      tabindex="-1"
+      aria-hidden="true"
+    >
+      <img
+        src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+        alt=""
+      />
+    </a>
 
     <script type="module" src="./app.js"></script>
   </body>
