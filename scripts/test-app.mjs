@@ -59,21 +59,35 @@ function main() {
   assert.match(photoInputTag[0], /sr-only-file/);
   assert.match(galleryInputTag[0], /sr-only-file/);
 
-  // 3. Verify CSS uses accessible hidden class, not display:none on inputs
+  // 3. Verify room dimension inputs and live camera video elements
+  assert.ok(html.includes('id="room-width"'), "Missing #room-width");
+  assert.ok(html.includes('id="room-height"'), "Missing #room-height");
+  assert.ok(html.includes('id="room-depth"'), "Missing #room-depth");
+  assert.ok(html.includes('id="camera-toggle-btn"'), "Missing #camera-toggle-btn");
+
+  const videoBlock = html.match(/<video[\s\S]*?id="camera-video"[\s\S]*?>/);
+  assert.ok(videoBlock, "Missing #camera-video");
+  assert.ok(/\bautoplay\b/.test(videoBlock[0]), "#camera-video must have autoplay");
+  assert.ok(/\bplaysinline\b/.test(videoBlock[0]), "#camera-video must have playsinline");
+  assert.ok(/\bmuted\b/.test(videoBlock[0]), "#camera-video must have muted");
+
+  // 4. Verify CSS uses accessible hidden class, not display:none on inputs
   const css = fs.readFileSync(path.join(pub, "styles.css"), "utf8");
   const srRule = css.match(/\.sr-only-file\s*\{[^}]*\}/);
   assert.ok(srRule, "Missing .sr-only-file rule in styles.css");
   assert.ok(!/display\s*:\s*none/i.test(srRule[0]), ".sr-only-file must not use display: none");
 
-  // 4. Verify access-code gate markup
+  // 5. Verify access-code gate markup
   assert.ok(html.includes('id="access-gate"'), "Missing #access-gate in index.html");
   assert.ok(html.includes('id="access-form"'), "Missing #access-form in index.html");
   assert.ok(html.includes('id="access-code-input"'), "Missing #access-code-input in index.html");
 
-  // 5. Verify JS syntax, access gate & Android-safe photo decode helpers
+  // 6. Verify JS syntax, live camera API, access gate & Android-safe photo decode helpers
   const appPath = path.join(pub, "app.js");
   execFileSync(process.execPath, ["--check", appPath], { stdio: "inherit" });
   const js = fs.readFileSync(appPath, "utf8");
+  assert.ok(js.includes("getUserMedia"), "app.js must invoke getUserMedia for live camera");
+  assert.ok(js.includes("facingMode"), "app.js must request rear environment camera via facingMode");
   assert.ok(js.includes("ACCESS_CODE"), "app.js must define ACCESS_CODE");
   assert.ok(js.includes("shkaf_access_v1"), "app.js must persist unlock in shkaf_access_v1");
   assert.ok(js.includes("createObjectURL"), "app.js must use URL.createObjectURL");

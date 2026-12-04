@@ -31,11 +31,19 @@ const MODELS = {
 };
 
 const state = {
-  mode: "photo", // "photo" | "catalog" | "niche"
   model: "loft",
   width: 180,
   height: 240,
   depth: 60,
+  room: {
+    width: 260,
+    height: 265,
+    depth: 80,
+  },
+  camera: {
+    active: false,
+    stream: null,
+  },
   photo: {
     offsetX: 0,
     offsetY: 0,
@@ -64,20 +72,35 @@ function buildAndroidIntentUrl() {
   return `intent://arvr.google.com/scene-viewer/1.0?file=${encodedGlb}&mode=ar_preferred&resizable=false&title=${title}#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;S.browser_fallback_url=${fallback};end;`;
 }
 
+function drawCoverMedia(ctx, mediaEl, srcW, srcH, dstW, dstH) {
+  const coverScale = Math.max(dstW / srcW, dstH / srcH);
+  const drawW = srcW * coverScale;
+  const drawH = srcH * coverScale;
+  const dx = (dstW - drawW) / 2;
+  const dy = (dstH - drawH) / 2;
+  ctx.drawImage(mediaEl, dx, dy, drawW, drawH);
+}
+
 function initApp() {
   const stageEl = document.getElementById("stage");
   const roomPhotoEl = document.getElementById("room-photo");
+  const cameraVideoEl = document.getElementById("camera-video");
   const wardrobeItemEl = document.getElementById("wardrobe-stage-item");
   const wardrobeShadowEl = document.getElementById("wardrobe-shadow");
   const wardrobePerspEl = document.getElementById("wardrobe-perspective");
   const wardrobeImgEl = document.getElementById("wardrobe-img");
+  const wardrobeDimTagEl = document.getElementById("wardrobe-dim-tag");
 
   const specPillEl = document.getElementById("spec-pill");
-  const photoHintEl = document.getElementById("photo-hint");
-  const photoControlsEl = document.getElementById("photo-controls");
-  const configPanel = document.getElementById("config-panel");
-  const nichePanel = document.getElementById("niche-panel");
-  const modeTabs = Array.from(document.querySelectorAll(".mode-tab"));
+  const startCameraOverlay = document.getElementById("start-camera-overlay");
+  const cameraToggleBtn = document.getElementById("camera-toggle-btn");
+
+  const roomWInput = document.getElementById("room-width");
+  const roomHInput = document.getElementById("room-height");
+  const roomDInput = document.getElementById("room-depth");
+  const roomFitBanner = document.getElementById("room-fit-banner");
+  const roomFitText = document.getElementById("room-fit-text");
+  const autoFitWidthBtn = document.getElementById("auto-fit-width");
 
   const nativeArBtn = document.getElementById("native-ar-btn");
   const iosAnchor = document.getElementById("ios-ar-anchor");
@@ -94,15 +117,18 @@ function initApp() {
   const lightInput = document.getElementById("photo-light");
 
   let activeRoomObjectUrl = null;
+  let cameraStarting = false;
 
   function showToast(text) {
     statusToast.textContent = text;
     statusToast.hidden = !text;
   }
 
-  function updateSpecPill() {
+  function updateSpecPill(fitTag = "") {
     const modelInfo = MODELS[state.model];
-    specPillEl.textContent = `${modelInfo.label} · ${state.width} × ${state.height} × ${state.depth} см`;
+    const dims = `${state.width} × ${state.height} × ${state.depth} см`;
+    wardrobeDimTagEl.textContent = dims;
+    specPillEl.textContent = fitTag ? `${modelInfo.label} · ${dims} · ${fitTag}` : `${modelInfo.label} · ${dims}`;
   }
 
   function layoutWardrobe() {
@@ -112,53 +138,165 @@ function initApp() {
     const natH = wardrobeImgEl.naturalHeight || 780;
     const aspect = natW / natH;
 
-    const targetHeightPx =
-      (state.mode === "photo" ? stageH * 0.56 : stageH * 0.78) * (state.height / 240);
-    const targetWidthPx = Math.min(stageW * 0.88, targetHeightPx * aspect * (state.width / 180));
+    const refRoomH = state.room.height >= 120 ? state.room.height : 265;
+    const heightRatio = Math.max(0.38, Math.min(0.82, (state.height / refRoomH) * 0.64));
+    const targetHeightPx = stageH * heightRatio;
+    const targetWidthPx = Math.min(stageW * 0.9, targetHeightPx * aspect * (state.width / 180));
 
     wardrobeItemEl.style.width = `${targetWidthPx.toFixed(1)}px`;
     wardrobeImgEl.style.height = `${targetHeightPx.toFixed(1)}px`;
 
-    // Depth adjusts contact shadow spread subtly
     const depthRatio = state.depth === 45 ? 0.82 : 1.0;
     wardrobeShadowEl.style.height = `${Math.round(22 * depthRatio)}px`;
 
-    if (state.mode === "photo") {
-      wardrobeItemEl.style.transform = `translate(-50%, ${state.photo.offsetY.toFixed(1)}px) translateX(${state.photo.offsetX.toFixed(1)}px) scale(${state.photo.scale.toFixed(3)})`;
-      wardrobePerspEl.style.transform = `perspective(1100px) rotateY(${state.photo.angle}deg)`;
-      wardrobeImgEl.style.filter = `brightness(${state.photo.light}) contrast(${1 + (state.photo.light - 1) * 0.12}) drop-shadow(0 10px 18px rgba(24, 18, 14, 0.16))`;
-    } else {
-      wardrobeItemEl.style.transform = "translate(-50%, 0)";
-      wardrobePerspEl.style.transform = "none";
-      wardrobeImgEl.style.filter = "drop-shadow(0 14px 24px rgba(24, 18, 14, 0.16))";
-    }
+    wardrobeItemEl.style.transform = `translate(-50%, ${state.photo.offsetY.toFixed(1)}px) translateX(${state.photo.offsetX.toFixed(1)}px) scale(${state.photo.scale.toFixed(3)})`;
+    wardrobePerspEl.style.transform = `perspective(1100px) rotateY(${state.photo.angle}deg)`;
+    wardrobeImgEl.style.filter = `brightness(${state.photo.light}) contrast(${1 + (state.photo.light - 1) * 0.12}) drop-shadow(0 10px 18px rgba(24, 18, 14, 0.18))`;
   }
 
-  function syncModeUI() {
-    const isPhoto = state.mode === "photo";
-    const isNiche = state.mode === "niche";
+  function evaluateRoomFit() {
+    const roomW = Number(roomWInput.value) || 0;
+    const roomH = Number(roomHInput.value) || 0;
+    const roomD = Number(roomDInput.value) || 0;
+    state.room.width = roomW;
+    state.room.height = roomH;
+    state.room.depth = roomD;
 
-    modeTabs.forEach((tab) => {
-      const active = tab.dataset.mode === state.mode;
-      tab.classList.toggle("is-active", active);
-      tab.setAttribute("aria-selected", String(active));
-    });
+    if (roomW <= 0 || roomH <= 0 || roomD <= 0) {
+      roomFitBanner.className = "room-fit-banner";
+      roomFitText.textContent = "Введите ширину, высоту и глубину комнаты в см.";
+      autoFitWidthBtn.hidden = true;
+      updateSpecPill("");
+      layoutWardrobe();
+      return;
+    }
 
-    stageEl.classList.toggle("is-photo-mode", isPhoto);
-    roomPhotoEl.hidden = !isPhoto;
-    photoHintEl.hidden = !isPhoto;
-    photoControlsEl.hidden = !isPhoto;
+    const dw = roomW - state.width;
+    const dh = roomH - state.height;
+    const dd = roomD - state.depth;
+    const fits = dw >= 0 && dh >= 0 && dd >= 0;
 
-    configPanel.hidden = isNiche;
-    nichePanel.hidden = !isNiche;
+    if (fits) {
+      roomFitBanner.className = "room-fit-banner is-ok";
+      roomFitText.textContent = `Помещается · запас: ширина +${dw} см, высота +${dh} см, глубина +${dd} см`;
+      autoFitWidthBtn.hidden = true;
+      updateSpecPill("помещается");
+    } else {
+      const issues = [];
+      if (dw < 0) issues.push(`ширина −${Math.abs(dw)} см`);
+      if (dh < 0) issues.push(`высота −${Math.abs(dh)} см`);
+      if (dd < 0) issues.push(`глубина −${Math.abs(dd)} см`);
+      roomFitBanner.className = "room-fit-banner is-err";
+      roomFitText.textContent = `Не помещается (${issues.join(", ")})`;
+
+      const bestWidth = [...WIDTH_OPTIONS].reverse().find((opt) => opt <= roomW);
+      if (dw < 0 && bestWidth && bestWidth !== state.width) {
+        autoFitWidthBtn.dataset.targetWidth = String(bestWidth);
+        autoFitWidthBtn.textContent = `Подобрать ширину (${bestWidth} см)`;
+        autoFitWidthBtn.hidden = false;
+      } else {
+        autoFitWidthBtn.hidden = true;
+      }
+      updateSpecPill("не помещается");
+    }
 
     layoutWardrobe();
   }
 
+  function stopCamera() {
+    if (state.camera.stream) {
+      state.camera.stream.getTracks().forEach((track) => track.stop());
+    }
+    state.camera.stream = null;
+    state.camera.active = false;
+    cameraVideoEl.srcObject = null;
+    cameraVideoEl.hidden = true;
+    roomPhotoEl.hidden = false;
+    startCameraOverlay.hidden = false;
+    stageEl.classList.remove("is-camera-live");
+    cameraToggleBtn.textContent = "Включить камеру";
+    layoutWardrobe();
+  }
+
+  async function startCamera() {
+    if (state.camera.active || cameraStarting) return;
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+      showToast("Камера недоступна — разрешите доступ в браузере или выберите фото из галереи");
+      return;
+    }
+
+    cameraStarting = true;
+    showToast("Включаем камеру...");
+
+    let stream = null;
+    try {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 },
+          },
+          audio: false,
+        });
+      } catch (err) {
+        if (err && (err.name === "NotAllowedError" || err.name === "PermissionDeniedError")) {
+          throw err;
+        }
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      }
+
+      state.camera.stream = stream;
+      state.camera.active = true;
+      cameraVideoEl.srcObject = stream;
+      cameraVideoEl.hidden = false;
+      roomPhotoEl.hidden = true;
+      startCameraOverlay.hidden = true;
+      stageEl.classList.add("is-camera-live");
+      cameraToggleBtn.textContent = "Выкл. камеру";
+
+      try {
+        await cameraVideoEl.play();
+      } catch {
+        // Ignore Safari autoplay promise quirks when muted/playsinline is already set
+      }
+
+      layoutWardrobe();
+      showToast("Наведите камеру на стену и двигайте шкаф пальцем.");
+    } catch {
+      if (stream) {
+        stream.getTracks().forEach((track) => track.stop());
+      }
+      stopCamera();
+      showToast("Камера недоступна — разрешите доступ в браузере или выберите фото из галереи");
+    } finally {
+      cameraStarting = false;
+    }
+  }
+
+  function toggleCamera() {
+    if (state.camera.active) {
+      stopCamera();
+      showToast("Камера выключена.");
+    } else {
+      startCamera();
+    }
+  }
+
+  startCameraOverlay.addEventListener("click", toggleCamera);
+  cameraToggleBtn.addEventListener("click", toggleCamera);
+
+  window.addEventListener("pagehide", stopCamera);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && state.camera.active) {
+      stopCamera();
+    }
+  });
+
   new ResizeObserver(layoutWardrobe).observe(stageEl);
   wardrobeImgEl.addEventListener("load", layoutWardrobe);
 
-  // Gesture controls on stage in Photo mode (1-finger drag + 2-finger pinch)
+  // Gesture controls on stage (1-finger drag + 2-finger pinch)
   const activePointers = new Map();
   let lastSingle = null;
   let pinchStartDist = 0;
@@ -169,7 +307,7 @@ function initApp() {
   }
 
   stageEl.addEventListener("pointerdown", (e) => {
-    if (state.mode !== "photo") return;
+    if (e.target.closest("button, a, label, input")) return;
     e.preventDefault();
     stageEl.setPointerCapture(e.pointerId);
     activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -185,7 +323,7 @@ function initApp() {
   });
 
   stageEl.addEventListener("pointermove", (e) => {
-    if (state.mode !== "photo" || !activePointers.has(e.pointerId)) return;
+    if (!activePointers.has(e.pointerId)) return;
     activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
     if (activePointers.size === 1 && lastSingle) {
@@ -309,6 +447,10 @@ function initApp() {
     const file = inputEl?.files?.[0];
     if (!file) return;
 
+    if (state.camera.active) {
+      stopCamera();
+    }
+
     showToast("Загружаем фото...");
     try {
       let nextUrl;
@@ -343,8 +485,7 @@ function initApp() {
       scaleInput.value = "1";
       angleInput.value = "0";
       lightInput.value = "1";
-      state.mode = "photo";
-      syncModeUI();
+      layoutWardrobe();
       showToast("Фото стены загружено — двигайте шкаф пальцем.");
     } catch {
       showToast("Не удалось открыть это фото. Попробуйте обычное фото JPG/PNG из галереи.");
@@ -358,7 +499,7 @@ function initApp() {
   photoInput.addEventListener("change", () => loadWallPhoto(photoInput));
   galleryInput.addEventListener("change", () => loadWallPhoto(galleryInput));
 
-  // Save photorealistic composite image (room wall photo + shadow + lighting-matched wardrobe)
+  // Capture live camera frame or room photo + wardrobe snapshot
   savePhotoBtn.addEventListener("click", async () => {
     const stageRect = stageEl.getBoundingClientRect();
     const imgRect = wardrobeImgEl.getBoundingClientRect();
@@ -369,16 +510,27 @@ function initApp() {
     outCanvas.height = Math.round(stageRect.height * dpr);
     const ctx = outCanvas.getContext("2d");
 
-    // Draw room background with exact object-fit: cover mapping
-    if (roomPhotoEl.naturalWidth > 0 && roomPhotoEl.naturalHeight > 0) {
-      const rw = roomPhotoEl.naturalWidth;
-      const rh = roomPhotoEl.naturalHeight;
-      const coverScale = Math.max(outCanvas.width / rw, outCanvas.height / rh);
-      const drawW = rw * coverScale;
-      const drawH = rh * coverScale;
-      const dx = (outCanvas.width - drawW) / 2;
-      const dy = (outCanvas.height - drawH) / 2;
-      ctx.drawImage(roomPhotoEl, dx, dy, drawW, drawH);
+    const hasLiveVideo =
+      state.camera.active && cameraVideoEl.videoWidth > 0 && cameraVideoEl.videoHeight > 0;
+
+    if (hasLiveVideo) {
+      drawCoverMedia(
+        ctx,
+        cameraVideoEl,
+        cameraVideoEl.videoWidth,
+        cameraVideoEl.videoHeight,
+        outCanvas.width,
+        outCanvas.height
+      );
+    } else if (roomPhotoEl.naturalWidth > 0 && roomPhotoEl.naturalHeight > 0) {
+      drawCoverMedia(
+        ctx,
+        roomPhotoEl,
+        roomPhotoEl.naturalWidth,
+        roomPhotoEl.naturalHeight,
+        outCanvas.width,
+        outCanvas.height
+      );
     } else {
       ctx.fillStyle = "#ece7df";
       ctx.fillRect(0, 0, outCanvas.width, outCanvas.height);
@@ -389,7 +541,6 @@ function initApp() {
     const ww = imgRect.width * dpr;
     const wh = imgRect.height * dpr;
 
-    // Draw elliptical soft contact shadow on the floor directly beneath wardrobe
     ctx.save();
     const shadowCx = wx + ww / 2;
     const shadowCy = wy + wh - 2 * dpr;
@@ -405,7 +556,6 @@ function initApp() {
     ctx.fill();
     ctx.restore();
 
-    // Draw photorealistic wardrobe with matched brightness/contrast
     if (wardrobeImgEl.complete && wardrobeImgEl.naturalWidth > 0) {
       ctx.save();
       ctx.filter = `brightness(${state.photo.light}) contrast(${1 + (state.photo.light - 1) * 0.12})`;
@@ -413,7 +563,6 @@ function initApp() {
       ctx.restore();
     }
 
-    // Subtle spec badge
     const badgeText = `${MODELS[state.model].label} · ${state.width} × ${state.height} × ${state.depth} см`;
     const fontSize = Math.max(13, Math.round(outCanvas.width * 0.017));
     ctx.font = `600 ${fontSize}px sans-serif`;
@@ -447,18 +596,8 @@ function initApp() {
       a.download = "shkaf-primerka.png";
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
-      showToast("Фото примерки сохранено.");
+      showToast("Снимок примерки сохранён.");
     }, "image/png");
-  });
-
-  // Top mode switching
-  modeTabs.forEach((tab) => {
-    tab.addEventListener("click", () => {
-      state.mode = tab.dataset.mode;
-      arDesktopSheet.hidden = true;
-      showToast("");
-      syncModeUI();
-    });
   });
 
   // Native AR 1:1 router
@@ -476,7 +615,7 @@ function initApp() {
   copyLinkBtn.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
-      showToast("Ссылка скопирована — откройте её на телефоне для AR 1:1.");
+      showToast("Ссылка скопирована — откройте её на телефоне.");
     } catch {
       showToast("Скопируйте адрес из адресной строки и откройте на телефоне.");
     }
@@ -495,8 +634,7 @@ function initApp() {
       modelBtns.forEach((b) => b.classList.toggle("is-active", b === btn));
       wardrobeImgEl.src = MODELS[key].src;
       wardrobeImgEl.alt = MODELS[key].label;
-      updateSpecPill();
-      evaluateNiche();
+      evaluateRoomFit();
     });
   });
 
@@ -507,9 +645,7 @@ function initApp() {
       btn.addEventListener("click", () => {
         state[key] = Number(btn.dataset[attr]);
         buttons.forEach((b) => b.classList.toggle("is-active", b === btn));
-        updateSpecPill();
-        layoutWardrobe();
-        evaluateNiche();
+        evaluateRoomFit();
       });
     });
   }
@@ -518,69 +654,8 @@ function initApp() {
   bindDimensionGroup("[data-height]", "height", "height");
   bindDimensionGroup("[data-depth]", "depth", "depth");
 
-  // Smart Niche Fit Checker
-  const nicheW = document.getElementById("niche-width");
-  const nicheH = document.getElementById("niche-height");
-  const nicheD = document.getElementById("niche-depth");
-  const fillNicheBtn = document.getElementById("fill-niche-example");
-  const nicheResult = document.getElementById("niche-result");
-  const nicheVerdict = document.getElementById("niche-verdict");
-  const nicheBadges = document.getElementById("niche-badges");
-  const autoFitWidthBtn = document.getElementById("auto-fit-width");
-
-  function renderAxisBadge(label, avail, need) {
-    const diff = avail - need;
-    const span = document.createElement("span");
-    span.className = `axis-badge ${diff >= 0 ? "ok" : "bad"}`;
-    span.textContent =
-      diff >= 0
-        ? `${label}: +${diff} см запас`
-        : `${label}: не хватает ${Math.abs(diff)} см`;
-    return span;
-  }
-
-  function evaluateNiche() {
-    const w = Number(nicheW.value);
-    const h = Number(nicheH.value);
-    const d = Number(nicheD.value);
-
-    if (!w || !h || !d) {
-      nicheResult.hidden = true;
-      return;
-    }
-
-    const fits = w >= state.width && h >= state.height && d >= state.depth;
-    nicheVerdict.className = `niche-verdict ${fits ? "fits" : "no-fit"}`;
-    nicheVerdict.textContent = fits
-      ? `Отлично! Шкаф ${state.width} × ${state.height} × ${state.depth} см помещается.`
-      : `Шкаф ${state.width} × ${state.height} × ${state.depth} см не помещается по отмеченным размерам.`;
-
-    nicheBadges.innerHTML = "";
-    nicheBadges.appendChild(renderAxisBadge("Ширина", w, state.width));
-    nicheBadges.appendChild(renderAxisBadge("Высота", h, state.height));
-    nicheBadges.appendChild(renderAxisBadge("Глубина", d, state.depth));
-
-    const bestWidth = [...WIDTH_OPTIONS].reverse().find((opt) => opt <= w);
-    if (!fits && bestWidth && bestWidth !== state.width) {
-      autoFitWidthBtn.dataset.targetWidth = String(bestWidth);
-      autoFitWidthBtn.textContent = `Подобрать подходящую ширину (${bestWidth} см)`;
-      autoFitWidthBtn.hidden = false;
-    } else {
-      autoFitWidthBtn.hidden = true;
-    }
-
-    nicheResult.hidden = false;
-  }
-
-  [nicheW, nicheH, nicheD].forEach((input) => {
-    input.addEventListener("input", evaluateNiche);
-  });
-
-  fillNicheBtn.addEventListener("click", () => {
-    nicheW.value = "185";
-    nicheH.value = "245";
-    nicheD.value = "65";
-    evaluateNiche();
+  [roomWInput, roomHInput, roomDInput].forEach((input) => {
+    input.addEventListener("input", evaluateRoomFit);
   });
 
   autoFitWidthBtn.addEventListener("click", () => {
@@ -590,14 +665,11 @@ function initApp() {
     document.querySelectorAll("[data-width]").forEach((btn) => {
       btn.classList.toggle("is-active", Number(btn.dataset.width) === target);
     });
-    updateSpecPill();
-    layoutWardrobe();
-    evaluateNiche();
+    evaluateRoomFit();
   });
 
   initAccessGate(layoutWardrobe);
-  updateSpecPill();
-  syncModeUI();
+  evaluateRoomFit();
 }
 
 function readStoredAccess() {
