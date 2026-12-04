@@ -834,6 +834,12 @@ body.is-locked .app-shell {
   font-weight: 700;
 }
 
+.hud-action-btn.is-frozen {
+  background: rgba(110, 231, 160, 0.22);
+  border-color: rgba(110, 231, 160, 0.7);
+  color: #d1fae5;
+}
+
 /* Native AR (Scene Viewer / Quick Look) */
 .ar-note {
   margin: 0;
