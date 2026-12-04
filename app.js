@@ -1,3 +1,5 @@
+const ACCESS_CODE = "K6V_bCvoQg6ckWN07pp8XwHrL_ju6PqJ";
+const ACCESS_STORAGE_KEY = "shkaf_access_v1";
 const WIDTH_OPTIONS = [120, 150, 180, 200, 240];
 
 const MODELS = {
@@ -593,8 +595,78 @@ function initApp() {
     evaluateNiche();
   });
 
+  initAccessGate(layoutWardrobe);
   updateSpecPill();
   syncModeUI();
+}
+
+function readStoredAccess() {
+  try {
+    return window.localStorage.getItem(ACCESS_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function saveStoredAccess(value) {
+  try {
+    window.localStorage.setItem(ACCESS_STORAGE_KEY, value);
+  } catch {
+    // Ignore storage quota or private-mode restrictions
+  }
+}
+
+function initAccessGate(onUnlocked) {
+  const accessGate = document.getElementById("access-gate");
+  const accessForm = document.getElementById("access-form");
+  const accessInput = document.getElementById("access-code-input");
+  const accessError = document.getElementById("access-error");
+  if (!accessGate || !accessForm || !accessInput || !accessError) return;
+
+  function unlock() {
+    accessError.hidden = true;
+    accessGate.hidden = true;
+    document.body.classList.remove("is-locked");
+    requestAnimationFrame(() => onUnlocked());
+  }
+
+  const params = new URLSearchParams(window.location.search);
+  const queryCode = params.get("code");
+  if (queryCode && queryCode.trim() === ACCESS_CODE) {
+    saveStoredAccess(ACCESS_CODE);
+    try {
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete("code");
+      if (window.history && typeof window.history.replaceState === "function") {
+        window.history.replaceState(null, "", cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+      }
+    } catch {
+      // Ignore history rewrite failures
+    }
+    unlock();
+    return;
+  }
+
+  if (readStoredAccess() === ACCESS_CODE) {
+    unlock();
+    return;
+  }
+
+  accessInput.addEventListener("input", () => {
+    accessError.hidden = true;
+  });
+
+  accessForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (accessInput.value.trim() === ACCESS_CODE) {
+      saveStoredAccess(ACCESS_CODE);
+      accessInput.value = "";
+      unlock();
+      return;
+    }
+    accessError.hidden = false;
+    accessInput.focus();
+  });
 }
 
 initApp();
