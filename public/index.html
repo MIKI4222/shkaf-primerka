@@ -3,16 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Примерка шкафа — 3D и примерка на фото стены</title>
+    <title>Примерка шкафа — в интерьере и по размерам</title>
     <link rel="stylesheet" href="./styles.css" />
-    <script type="importmap">
-      {
-        "imports": {
-          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
-        }
-      }
-    </script>
   </head>
   <body>
     <div class="app-shell">
@@ -20,9 +12,9 @@
         <div class="brand-row">
           <div>
             <h1 class="brand-title">Примерка шкафа</h1>
-            <p class="brand-subtitle">Оцените цвет, размер и посадку в вашей комнате</p>
+            <p class="brand-subtitle">Оцените, как шкаф смотрится у вашей стены</p>
           </div>
-          <div id="spec-pill" class="spec-pill">180 × 240 × 60 см · Орех</div>
+          <div id="spec-pill" class="spec-pill">Орех реечный · 180 × 240 × 60 см</div>
         </div>
 
         <nav class="mode-tabs" role="tablist" aria-label="Режимы примерки">
@@ -31,18 +23,18 @@
             class="mode-tab is-active"
             role="tab"
             aria-selected="true"
-            data-mode="3d"
+            data-mode="photo"
           >
-            3D-обзор
+            На фото стены
           </button>
           <button
             type="button"
             class="mode-tab"
             role="tab"
             aria-selected="false"
-            data-mode="photo"
+            data-mode="catalog"
           >
-            На фото стены
+            Каталог
           </button>
           <button
             type="button"
@@ -56,23 +48,49 @@
         </nav>
       </header>
 
-      <section class="stage" id="stage" aria-label="Интерактивная 3D-примерка">
-        <img id="room-photo" class="room-photo" alt="Фото комнаты для примерки" hidden />
-        <canvas id="three-canvas" class="three-canvas"></canvas>
+      <div class="stage-frame">
+        <section class="stage is-photo-mode" id="stage" aria-label="Примерка шкафа в интерьере">
+          <img
+            id="room-photo"
+            class="room-photo"
+            src="./assets/demo-room.png"
+            alt="Интерьер комнаты"
+          />
 
-        <div id="photo-hint" class="floating-pill" hidden>
-          Двигайте шкаф пальцем · Щипок — масштаб
-        </div>
+          <div id="wardrobe-stage-item" class="wardrobe-stage-item">
+            <div id="wardrobe-shadow" class="wardrobe-shadow"></div>
+            <div id="wardrobe-perspective" class="wardrobe-perspective">
+              <img
+                id="wardrobe-img"
+                class="wardrobe-img"
+                src="./assets/wardrobe-walnut.png"
+                alt="Шкаф Орех реечный"
+                draggable="false"
+              />
+            </div>
+          </div>
 
-        <div id="photo-controls" class="photo-overlay" hidden>
+          <div id="photo-hint" class="floating-pill">
+            Двигайте шкаф пальцем · Щипок — масштаб
+          </div>
+
+          <input id="photo-input" type="file" accept="image/*" capture="environment" hidden />
+          <input id="gallery-input" type="file" accept="image/*" hidden />
+        </section>
+
+        <div id="photo-controls" class="photo-toolbar">
           <div class="photo-sliders">
             <label class="mini-slider">
               <span>Размер</span>
-              <input id="photo-scale" type="range" min="0.55" max="1.65" step="0.02" value="1" />
+              <input id="photo-scale" type="range" min="0.45" max="1.75" step="0.02" value="1" />
             </label>
             <label class="mini-slider">
-              <span>Поворот</span>
-              <input id="photo-rotate" type="range" min="-60" max="60" step="1" value="0" />
+              <span>Ракурс</span>
+              <input id="photo-angle" type="range" min="-28" max="28" step="1" value="0" />
+            </label>
+            <label class="mini-slider">
+              <span>Свет</span>
+              <input id="photo-light" type="range" min="0.72" max="1.28" step="0.02" value="1" />
             </label>
           </div>
 
@@ -88,15 +106,12 @@
             </button>
           </div>
         </div>
-
-        <input id="photo-input" type="file" accept="image/*" capture="environment" hidden />
-        <input id="gallery-input" type="file" accept="image/*" hidden />
-      </section>
+      </div>
 
       <section class="dock">
         <div class="cta-row">
           <button type="button" id="primary-fit-btn" class="btn btn-primary">
-            Примерить на фото стены
+            Фото своей стены
           </button>
           <button type="button" id="native-ar-btn" class="btn btn-secondary">
             Открыть в AR (1:1)
@@ -119,7 +134,7 @@
           <div>
             <strong>AR-примерка 1:1 работает на смартфоне</strong>
             <p class="sheet-text">
-              Скопируйте ссылку и откройте её на iPhone (Safari) или Android, либо примерьте шкаф прямо сейчас на фото вашей комнаты.
+              Скопируйте ссылку и откройте её на iPhone (Safari) или Android, либо загрузите фото вашей стены прямо здесь.
             </p>
           </div>
           <div class="sheet-actions">
@@ -136,33 +151,24 @@
 
         <div id="config-panel" class="panel">
           <div class="config-group">
-            <span class="config-label">Цвет</span>
-            <div class="swatches" role="group" aria-label="Цвет шкафа">
-              <button type="button" class="swatch-btn is-active" data-color="walnut">
+            <span class="config-label">Модель и оттенок</span>
+            <div class="swatches" role="group" aria-label="Модель шкафа">
+              <button type="button" class="swatch-btn is-active" data-model="walnut">
                 <span class="swatch-dot swatch-walnut"></span>
-                <span>Орех</span>
+                <span>Орех реечный</span>
               </button>
-              <button type="button" class="swatch-btn" data-color="oak">
+              <button type="button" class="swatch-btn" data-model="oak">
                 <span class="swatch-dot swatch-oak"></span>
-                <span>Светлый дуб</span>
+                <span>Дуб с зеркалом</span>
               </button>
-              <button type="button" class="swatch-btn" data-color="white">
+              <button type="button" class="swatch-btn" data-model="white">
                 <span class="swatch-dot swatch-white"></span>
                 <span>Белый матовый</span>
               </button>
-              <button type="button" class="swatch-btn" data-color="graphite">
+              <button type="button" class="swatch-btn" data-model="graphite">
                 <span class="swatch-dot swatch-graphite"></span>
                 <span>Графит</span>
               </button>
-            </div>
-          </div>
-
-          <div class="config-group">
-            <span class="config-label">Фасад</span>
-            <div class="chips" role="group" aria-label="Тип фасада">
-              <button type="button" class="chip is-active" data-facade="slatted">Реечный</button>
-              <button type="button" class="chip" data-facade="smooth">Гладкий</button>
-              <button type="button" class="chip" data-facade="mirror">С зеркалом</button>
             </div>
           </div>
 
