@@ -65,10 +65,17 @@ function main() {
   assert.ok(srRule, "Missing .sr-only-file rule in styles.css");
   assert.ok(!/display\s*:\s*none/i.test(srRule[0]), ".sr-only-file must not use display: none");
 
-  // 4. Verify JS syntax & Android-safe photo decode helpers
+  // 4. Verify access-code gate markup
+  assert.ok(html.includes('id="access-gate"'), "Missing #access-gate in index.html");
+  assert.ok(html.includes('id="access-form"'), "Missing #access-form in index.html");
+  assert.ok(html.includes('id="access-code-input"'), "Missing #access-code-input in index.html");
+
+  // 5. Verify JS syntax, access gate & Android-safe photo decode helpers
   const appPath = path.join(pub, "app.js");
   execFileSync(process.execPath, ["--check", appPath], { stdio: "inherit" });
   const js = fs.readFileSync(appPath, "utf8");
+  assert.ok(js.includes("ACCESS_CODE"), "app.js must define ACCESS_CODE");
+  assert.ok(js.includes("shkaf_access_v1"), "app.js must persist unlock in shkaf_access_v1");
   assert.ok(js.includes("createObjectURL"), "app.js must use URL.createObjectURL");
   assert.ok(js.includes("createImageBitmap"), "app.js must use createImageBitmap for EXIF & large photos");
   assert.ok(js.includes('inputEl.value = ""'), "app.js must reset file input value in finally");
