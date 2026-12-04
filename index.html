@@ -2,277 +2,263 @@
 <html lang="ru">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Примерка шкафа — Шкаф «Орех» (тестовая модель)</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Примерка шкафа — 3D и примерка на фото стены</title>
     <link rel="stylesheet" href="./styles.css" />
-    <script
-      type="module"
-      src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.1.0/dist/model-viewer.min.js"
-    ></script>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        }
+      }
+    </script>
   </head>
   <body>
-    <main class="container">
-      <header class="hero">
-        <div class="badge-row">
-          <span class="badge">Тестовая модель</span>
-          <span class="badge badge-muted">Масштаб 1:1 (180 × 240 × 60 см)</span>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand-row">
+          <div>
+            <h1 class="brand-title">Примерка шкафа</h1>
+            <p class="brand-subtitle">Оцените цвет, размер и посадку в вашей комнате</p>
+          </div>
+          <div id="spec-pill" class="spec-pill">180 × 240 × 60 см · Орех</div>
         </div>
-        <h1>Примерка шкафа «Орех»</h1>
-        <p class="subtitle">
-          Наведите камеру смартфона на пол у нужной стены, чтобы увидеть шкаф в реальном масштабе на Android и iPhone, и проверьте зазоры по вашим замерам.
-        </p>
+
+        <nav class="mode-tabs" role="tablist" aria-label="Режимы примерки">
+          <button
+            type="button"
+            class="mode-tab is-active"
+            role="tab"
+            aria-selected="true"
+            data-mode="3d"
+          >
+            3D-обзор
+          </button>
+          <button
+            type="button"
+            class="mode-tab"
+            role="tab"
+            aria-selected="false"
+            data-mode="photo"
+          >
+            На фото стены
+          </button>
+          <button
+            type="button"
+            class="mode-tab"
+            role="tab"
+            aria-selected="false"
+            data-mode="niche"
+          >
+            Размеры ниши
+          </button>
+        </nav>
       </header>
 
-      <section class="card ar-section" aria-labelledby="ar-heading">
-        <div class="section-head">
-          <div>
-            <h2 id="ar-heading">1. Примерка через камеру (AR)</h2>
-            <p class="muted">
-              Работает на Android (Google Scene Viewer / ARCore) и iPhone (Apple AR Quick Look) без установки приложений.
-            </p>
-          </div>
-          <dl class="specs-inline">
-            <div>
-              <dt>Ширина</dt>
-              <dd>180 см</dd>
-            </div>
-            <div>
-              <dt>Высота</dt>
-              <dd>240 см</dd>
-            </div>
-            <div>
-              <dt>Глубина</dt>
-              <dd>60 см</dd>
-            </div>
-          </dl>
+      <section class="stage" id="stage" aria-label="Интерактивная 3D-примерка">
+        <img id="room-photo" class="room-photo" alt="Фото комнаты для примерки" hidden />
+        <canvas id="three-canvas" class="three-canvas"></canvas>
+
+        <div id="photo-hint" class="floating-pill" hidden>
+          Двигайте шкаф пальцем · Щипок — масштаб
         </div>
 
-        <div class="viewer-wrap" id="viewer-wrap">
-          <video id="camera-feed" playsinline muted hidden></video>
-          <model-viewer
-            id="wardrobe-viewer"
-            src="./models/wardrobe.glb"
-            ios-src="./models/wardrobe.usdz#allowsContentScaling=0"
-            ar
-            ar-modes="webxr scene-viewer quick-look"
-            ar-scale="fixed"
-            ar-placement="floor"
-            camera-controls
-            touch-action="pan-y"
-            shadow-intensity="1"
-            exposure="1"
-            camera-orbit="22deg 78deg 4.2m"
-            alt="3D-модель шкафа Орех 180 на 240 на 60 см"
-          >
-            <button type="button" slot="ar-button" id="mv-ar-button" class="btn btn-primary ar-slot-btn">
-              Точный AR 1:1
+        <div id="photo-controls" class="photo-overlay" hidden>
+          <div class="photo-sliders">
+            <label class="mini-slider">
+              <span>Размер</span>
+              <input id="photo-scale" type="range" min="0.55" max="1.65" step="0.02" value="1" />
+            </label>
+            <label class="mini-slider">
+              <span>Поворот</span>
+              <input id="photo-rotate" type="range" min="-60" max="60" step="1" value="0" />
+            </label>
+          </div>
+
+          <div class="photo-actions">
+            <button type="button" id="camera-photo-btn" class="stage-btn stage-btn-primary">
+              Фото своей стены
             </button>
-          </model-viewer>
+            <button type="button" id="gallery-photo-btn" class="stage-btn">
+              Из галереи
+            </button>
+            <button type="button" id="save-photo-btn" class="stage-btn stage-btn-accent">
+              Сохранить фото
+            </button>
+          </div>
         </div>
 
-        <div id="live-camera-controls" class="live-camera-controls" hidden>
-          <label class="control-group control-range">
-            <span>Масштаб в кадре <strong id="distance-label">4.2 м</strong></span>
-            <input id="camera-distance" type="range" min="2.0" max="7.5" step="0.1" value="4.2" />
-          </label>
-
-          <label class="control-group control-range">
-            <span>Высота от пола <strong id="height-label">1.20 м</strong></span>
-            <input id="camera-height" type="range" min="0.4" max="2.0" step="0.05" value="1.2" />
-          </label>
-
-          <button type="button" id="stop-camera-btn" class="btn btn-secondary">
-            Выключить камеру
-          </button>
-        </div>
-
-        <div id="webview-warning" class="alert alert-warning" hidden>
-          <strong>Откройте в Chrome / Safari:</strong> встроенный браузер мессенджеров (Telegram, WhatsApp и др.) часто блокирует камеру. Нажмите меню <code>⋮</code> и выберите <strong>«Открыть в браузере»</strong>.
-        </div>
-
-        <div id="camera-error" class="alert alert-error" role="alert" hidden></div>
-
-        <div class="ar-actions">
-          <button type="button" id="live-camera-btn" class="btn btn-primary">
-            Камера в браузере (без установки)
-          </button>
-
-          <a
-            id="android-ar-link"
-            class="btn btn-secondary"
-            href="#"
-            hidden
-          >
-            Точный AR 1:1 (Android Scene Viewer)
-          </a>
-
-          <a
-            id="ios-ar-link"
-            class="btn btn-secondary ios-ar-btn"
-            rel="ar"
-            href="./models/wardrobe.usdz#allowsContentScaling=0"
-            hidden
-          >
-            <img
-              class="ios-ar-icon"
-              src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%231f1b18' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z'/%3E%3Cpath d='M12 12l8-4.5'/%3E%3Cpath d='M12 12v9'/%3E%3Cpath d='M12 12L4 7.5'/%3E%3C/svg%3E"
-              alt=""
-            />
-            <span>Точный AR 1:1 (iPhone AR Quick Look)</span>
-          </a>
-        </div>
-
-        <div id="https-warning" class="alert alert-warning" hidden>
-          <strong>Требуется HTTPS:</strong> для запуска AR-камеры на Android и iPhone откройте приложение по защищённому адресу <code>https://...</code> (например, на Cloudflare Pages).
-        </div>
-
-        <p id="ar-status" class="status-note" role="status"></p>
+        <input id="photo-input" type="file" accept="image/*" capture="environment" hidden />
+        <input id="gallery-input" type="file" accept="image/*" hidden />
       </section>
 
-      <section class="card fit-section" aria-labelledby="fit-heading">
-        <div class="section-head">
+      <section class="dock">
+        <div class="cta-row">
+          <button type="button" id="primary-fit-btn" class="btn btn-primary">
+            Примерить на фото стены
+          </button>
+          <button type="button" id="native-ar-btn" class="btn btn-secondary">
+            Открыть в AR (1:1)
+          </button>
+        </div>
+
+        <a
+          id="ios-ar-anchor"
+          rel="ar"
+          href="./models/wardrobe.usdz#allowsContentScaling=0"
+          hidden
+        >
+          <img
+            src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+            alt=""
+          />
+        </a>
+
+        <div id="ar-desktop-sheet" class="inline-sheet" hidden>
           <div>
-            <h2 id="fit-heading">2. Расчёт по размерам и 3D-схема</h2>
-            <p class="muted">
-              Укажите габариты комнаты и свободного места под шкаф в сантиметрах, чтобы проверить запас по каждой оси.
+            <strong>AR-примерка 1:1 работает на смартфоне</strong>
+            <p class="sheet-text">
+              Скопируйте ссылку и откройте её на iPhone (Safari) или Android, либо примерьте шкаф прямо сейчас на фото вашей комнаты.
             </p>
           </div>
-          <button type="button" id="fill-example" class="btn btn-secondary btn-sm">
-            Заполнить пример
-          </button>
+          <div class="sheet-actions">
+            <button type="button" id="copy-link-btn" class="btn btn-secondary btn-sm">
+              Скопировать ссылку
+            </button>
+            <button type="button" id="close-sheet-btn" class="btn btn-ghost btn-sm">
+              Закрыть
+            </button>
+          </div>
         </div>
 
-        <form id="fit-form" novalidate>
-          <div class="form-grid">
-            <fieldset>
-              <legend>Габариты комнаты, см</legend>
-              <div class="fields-row">
-                <label>
-                  <span>Ширина стены</span>
-                  <input
-                    id="room-width"
-                    name="roomWidth"
-                    type="number"
-                    min="50"
-                    max="2000"
-                    step="1"
-                    inputmode="numeric"
-                    placeholder="360"
-                    required
-                  />
-                </label>
-                <label>
-                  <span>Высота потолка</span>
-                  <input
-                    id="room-height"
-                    name="roomHeight"
-                    type="number"
-                    min="50"
-                    max="1000"
-                    step="1"
-                    inputmode="numeric"
-                    placeholder="260"
-                    required
-                  />
-                </label>
-                <label>
-                  <span>Длина комнаты</span>
-                  <input
-                    id="room-depth"
-                    name="roomDepth"
-                    type="number"
-                    min="50"
-                    max="2000"
-                    step="1"
-                    inputmode="numeric"
-                    placeholder="420"
-                    required
-                  />
-                </label>
-              </div>
-            </fieldset>
+        <p id="status-toast" class="status-toast" role="status" hidden></p>
 
-            <fieldset>
-              <legend>Место под шкаф, см</legend>
-              <div class="fields-row">
-                <label>
-                  <span>Ширина</span>
-                  <input
-                    id="niche-width"
-                    name="nicheWidth"
-                    type="number"
-                    min="50"
-                    max="2000"
-                    step="1"
-                    inputmode="numeric"
-                    placeholder="185"
-                    required
-                  />
-                </label>
-                <label>
-                  <span>Высота</span>
-                  <input
-                    id="niche-height"
-                    name="nicheHeight"
-                    type="number"
-                    min="50"
-                    max="1000"
-                    step="1"
-                    inputmode="numeric"
-                    placeholder="245"
-                    required
-                  />
-                </label>
-                <label>
-                  <span>Глубина</span>
-                  <input
-                    id="niche-depth"
-                    name="nicheDepth"
-                    type="number"
-                    min="20"
-                    max="1000"
-                    step="1"
-                    inputmode="numeric"
-                    placeholder="65"
-                    required
-                  />
-                </label>
-              </div>
-            </fieldset>
+        <div id="config-panel" class="panel">
+          <div class="config-group">
+            <span class="config-label">Цвет</span>
+            <div class="swatches" role="group" aria-label="Цвет шкафа">
+              <button type="button" class="swatch-btn is-active" data-color="walnut">
+                <span class="swatch-dot swatch-walnut"></span>
+                <span>Орех</span>
+              </button>
+              <button type="button" class="swatch-btn" data-color="oak">
+                <span class="swatch-dot swatch-oak"></span>
+                <span>Светлый дуб</span>
+              </button>
+              <button type="button" class="swatch-btn" data-color="white">
+                <span class="swatch-dot swatch-white"></span>
+                <span>Белый матовый</span>
+              </button>
+              <button type="button" class="swatch-btn" data-color="graphite">
+                <span class="swatch-dot swatch-graphite"></span>
+                <span>Графит</span>
+              </button>
+            </div>
           </div>
 
-          <p id="form-error" class="alert alert-error" role="alert" hidden></p>
-
-          <div class="submit-row">
-            <button type="submit" class="btn btn-primary">Показать примерку</button>
+          <div class="config-group">
+            <span class="config-label">Фасад</span>
+            <div class="chips" role="group" aria-label="Тип фасада">
+              <button type="button" class="chip is-active" data-facade="slatted">Реечный</button>
+              <button type="button" class="chip" data-facade="smooth">Гладкий</button>
+              <button type="button" class="chip" data-facade="mirror">С зеркалом</button>
+            </div>
           </div>
-        </form>
 
-        <div id="fit-result" data-result hidden>
-          <div id="fit-verdict" class="verdict"></div>
-          <ul id="fit-clearances" class="clearances-list"></ul>
+          <div class="dims-grid">
+            <div class="config-group">
+              <span class="config-label">Ширина, см</span>
+              <div class="chips" role="group" aria-label="Ширина шкафа">
+                <button type="button" class="chip" data-width="120">120</button>
+                <button type="button" class="chip" data-width="150">150</button>
+                <button type="button" class="chip is-active" data-width="180">180</button>
+                <button type="button" class="chip" data-width="200">200</button>
+                <button type="button" class="chip" data-width="240">240</button>
+              </div>
+            </div>
 
-          <div class="canvas-controls">
-            <label class="control-group">
-              <span>Вид</span>
-              <select id="view-mode">
-                <option value="room">Комната целиком</option>
-                <option value="niche">Место под шкаф крупным планом</option>
-              </select>
+            <div class="config-group">
+              <span class="config-label">Высота, см</span>
+              <div class="chips" role="group" aria-label="Высота шкафа">
+                <button type="button" class="chip" data-height="220">220</button>
+                <button type="button" class="chip is-active" data-height="240">240</button>
+                <button type="button" class="chip" data-height="260">260</button>
+              </div>
+            </div>
+
+            <div class="config-group">
+              <span class="config-label">Глубина, см</span>
+              <div class="chips" role="group" aria-label="Глубина шкафа">
+                <button type="button" class="chip" data-depth="45">45</button>
+                <button type="button" class="chip is-active" data-depth="60">60</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="niche-panel" class="panel" hidden>
+          <div class="niche-head">
+            <div>
+              <h2>Поместится ли в нишу?</h2>
+              <p class="sheet-text">
+                Введите размеры свободного места у стены — расчёт обновляется мгновенно под выбранный шкаф.
+              </p>
+            </div>
+            <button type="button" id="fill-niche-example" class="btn btn-secondary btn-sm">
+              Заполнить пример
+            </button>
+          </div>
+
+          <div class="niche-inputs">
+            <label>
+              <span>Ширина места, см</span>
+              <input
+                id="niche-width"
+                type="number"
+                min="60"
+                max="1000"
+                step="1"
+                inputmode="numeric"
+                placeholder="185"
+              />
             </label>
-
-            <label class="control-group control-range">
-              <span>Поворот вида <strong id="angle-label">23°</strong></span>
-              <input id="view-angle" type="range" min="-55" max="55" value="23" />
+            <label>
+              <span>Высота места, см</span>
+              <input
+                id="niche-height"
+                type="number"
+                min="100"
+                max="500"
+                step="1"
+                inputmode="numeric"
+                placeholder="245"
+              />
+            </label>
+            <label>
+              <span>Глубина места, см</span>
+              <input
+                id="niche-depth"
+                type="number"
+                min="30"
+                max="400"
+                step="1"
+                inputmode="numeric"
+                placeholder="65"
+              />
             </label>
           </div>
 
-          <div class="canvas-wrap">
-            <canvas id="fit-canvas" width="840" height="440"></canvas>
+          <div id="niche-result" class="niche-result" hidden>
+            <div id="niche-verdict" class="niche-verdict"></div>
+            <div id="niche-badges" class="niche-badges"></div>
+            <button type="button" id="auto-fit-width" class="btn btn-primary btn-sm" hidden>
+              Подобрать подходящую ширину
+            </button>
           </div>
         </div>
       </section>
-    </main>
+    </div>
 
     <script type="module" src="./app.js"></script>
   </body>
