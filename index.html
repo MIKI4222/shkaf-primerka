@@ -40,50 +40,84 @@
         <div class="brand-row">
           <div>
             <h1 class="brand-title">Примерка шкафа</h1>
-            <p class="brand-subtitle">Оцените, как шкаф смотрится у вашей стены</p>
+            <p class="brand-subtitle">Введите размеры комнаты и наведите камеру на стену</p>
           </div>
-          <div id="spec-pill" class="spec-pill">Лофт с подсветкой · 180 × 240 × 60 см</div>
+          <div id="spec-pill" class="spec-pill">Лофт с подсветкой · 180 × 240 × 60 см · помещается</div>
         </div>
-
-        <nav class="mode-tabs" role="tablist" aria-label="Режимы примерки">
-          <button
-            type="button"
-            class="mode-tab is-active"
-            role="tab"
-            aria-selected="true"
-            data-mode="photo"
-          >
-            На фото стены
-          </button>
-          <button
-            type="button"
-            class="mode-tab"
-            role="tab"
-            aria-selected="false"
-            data-mode="catalog"
-          >
-            Каталог
-          </button>
-          <button
-            type="button"
-            class="mode-tab"
-            role="tab"
-            aria-selected="false"
-            data-mode="niche"
-          >
-            Размеры ниши
-          </button>
-        </nav>
       </header>
 
+      <section id="room-dims-panel" class="room-dims-panel" aria-label="Размеры комнаты и ниши">
+        <div class="room-dims-head">
+          <span class="config-label">1. Размеры места у стены / комнаты, см</span>
+        </div>
+
+        <div class="room-dims-grid">
+          <label class="room-field">
+            <span>Ширина, см</span>
+            <input
+              id="room-width"
+              type="number"
+              min="60"
+              max="1000"
+              step="1"
+              inputmode="numeric"
+              value="260"
+              placeholder="260"
+            />
+          </label>
+          <label class="room-field">
+            <span>Высота, см</span>
+            <input
+              id="room-height"
+              type="number"
+              min="100"
+              max="500"
+              step="1"
+              inputmode="numeric"
+              value="265"
+              placeholder="265"
+            />
+          </label>
+          <label class="room-field">
+            <span>Глубина, см</span>
+            <input
+              id="room-depth"
+              type="number"
+              min="30"
+              max="400"
+              step="1"
+              inputmode="numeric"
+              value="80"
+              placeholder="80"
+            />
+          </label>
+        </div>
+
+        <div id="room-fit-banner" class="room-fit-banner is-ok">
+          <span id="room-fit-text" class="room-fit-text">Помещается · запас по ширине +80 см, высоте +25 см</span>
+          <button type="button" id="auto-fit-width" class="btn btn-primary btn-sm" hidden>
+            Подобрать ширину
+          </button>
+        </div>
+      </section>
+
       <div class="stage-frame">
-        <section class="stage is-photo-mode" id="stage" aria-label="Примерка шкафа в интерьере">
+        <section class="stage is-photo-mode" id="stage" aria-label="Живая примерка шкафа через камеру">
           <img
             id="room-photo"
             class="room-photo"
             src="./assets/demo-room.png"
             alt="Интерьер комнаты"
           />
+
+          <video
+            id="camera-video"
+            class="camera-video"
+            autoplay
+            playsinline
+            muted
+            hidden
+          ></video>
 
           <div id="wardrobe-stage-item" class="wardrobe-stage-item">
             <div id="wardrobe-shadow" class="wardrobe-shadow"></div>
@@ -96,11 +130,16 @@
                 draggable="false"
               />
             </div>
+            <div id="wardrobe-dim-tag" class="wardrobe-dim-tag">180 × 240 × 60 см</div>
           </div>
 
           <div id="photo-hint" class="floating-pill">
             Двигайте шкаф пальцем · Щипок — масштаб
           </div>
+
+          <button type="button" id="start-camera-overlay" class="camera-overlay-btn">
+            Включить камеру
+          </button>
 
           <input
             id="photo-input"
@@ -120,7 +159,7 @@
         <div id="photo-controls" class="photo-toolbar">
           <div class="photo-sliders">
             <label class="mini-slider">
-              <span>Размер</span>
+              <span>Масштаб</span>
               <input id="photo-scale" type="range" min="0.45" max="1.75" step="0.02" value="1" />
             </label>
             <label class="mini-slider">
@@ -134,26 +173,26 @@
           </div>
 
           <div class="photo-actions">
-            <label for="photo-input" id="camera-photo-btn" class="stage-btn stage-btn-primary">
-              Фото своей стены
-            </label>
+            <button type="button" id="camera-toggle-btn" class="stage-btn stage-btn-primary">
+              Включить камеру
+            </button>
+            <button type="button" id="save-photo-btn" class="stage-btn stage-btn-accent">
+              Сделать снимок
+            </button>
             <label for="gallery-input" id="gallery-photo-btn" class="stage-btn">
               Из галереи
             </label>
-            <button type="button" id="save-photo-btn" class="stage-btn stage-btn-accent">
-              Сохранить фото
-            </button>
           </div>
         </div>
       </div>
 
       <section class="dock">
         <div class="cta-row">
-          <label for="gallery-input" id="primary-photo-label" class="btn btn-primary">
-            Выбрать / снять фото стены
+          <label for="photo-input" id="camera-photo-btn" class="btn btn-secondary">
+            Сфоткать стену
           </label>
           <button type="button" id="native-ar-btn" class="btn btn-secondary">
-            Открыть в AR (1:1)
+            AR 1:1 (3D)
           </button>
         </div>
 
@@ -171,9 +210,9 @@
 
         <div id="ar-desktop-sheet" class="inline-sheet" hidden>
           <div>
-            <strong>AR-примерка 1:1 работает на смартфоне</strong>
+            <strong>AR-примерка 1:1 (3D) работает на смартфоне</strong>
             <p class="sheet-text">
-              Скопируйте ссылку и откройте её на iPhone (Safari) или Android, либо загрузите фото вашей стены прямо здесь.
+              Откройте ссылку на iPhone (Safari) или Android, либо включите живую камеру прямо здесь.
             </p>
           </div>
           <div class="sheet-actions">
@@ -217,7 +256,7 @@
 
           <div class="dims-grid">
             <div class="config-group">
-              <span class="config-label">Ширина, см</span>
+              <span class="config-label">Ширина шкафа, см</span>
               <div class="chips" role="group" aria-label="Ширина шкафа">
                 <button type="button" class="chip" data-width="120">120</button>
                 <button type="button" class="chip" data-width="150">150</button>
@@ -228,7 +267,7 @@
             </div>
 
             <div class="config-group">
-              <span class="config-label">Высота, см</span>
+              <span class="config-label">Высота шкафа, см</span>
               <div class="chips" role="group" aria-label="Высота шкафа">
                 <button type="button" class="chip" data-height="220">220</button>
                 <button type="button" class="chip is-active" data-height="240">240</button>
@@ -237,73 +276,12 @@
             </div>
 
             <div class="config-group">
-              <span class="config-label">Глубина, см</span>
+              <span class="config-label">Глубина шкафа, см</span>
               <div class="chips" role="group" aria-label="Глубина шкафа">
                 <button type="button" class="chip" data-depth="45">45</button>
                 <button type="button" class="chip is-active" data-depth="60">60</button>
               </div>
             </div>
-          </div>
-        </div>
-
-        <div id="niche-panel" class="panel" hidden>
-          <div class="niche-head">
-            <div>
-              <h2>Поместится ли в нишу?</h2>
-              <p class="sheet-text">
-                Введите размеры свободного места у стены — расчёт обновляется мгновенно под выбранный шкаф.
-              </p>
-            </div>
-            <button type="button" id="fill-niche-example" class="btn btn-secondary btn-sm">
-              Заполнить пример
-            </button>
-          </div>
-
-          <div class="niche-inputs">
-            <label>
-              <span>Ширина места, см</span>
-              <input
-                id="niche-width"
-                type="number"
-                min="60"
-                max="1000"
-                step="1"
-                inputmode="numeric"
-                placeholder="185"
-              />
-            </label>
-            <label>
-              <span>Высота места, см</span>
-              <input
-                id="niche-height"
-                type="number"
-                min="100"
-                max="500"
-                step="1"
-                inputmode="numeric"
-                placeholder="245"
-              />
-            </label>
-            <label>
-              <span>Глубина места, см</span>
-              <input
-                id="niche-depth"
-                type="number"
-                min="30"
-                max="400"
-                step="1"
-                inputmode="numeric"
-                placeholder="65"
-              />
-            </label>
-          </div>
-
-          <div id="niche-result" class="niche-result" hidden>
-            <div id="niche-verdict" class="niche-verdict"></div>
-            <div id="niche-badges" class="niche-badges"></div>
-            <button type="button" id="auto-fit-width" class="btn btn-primary btn-sm" hidden>
-              Подобрать подходящую ширину
-            </button>
           </div>
         </div>
       </section>
