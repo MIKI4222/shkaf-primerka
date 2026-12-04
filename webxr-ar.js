@@ -246,6 +246,10 @@ export function createWebXrArController({ overlayEl, statusEl, onPlacedChange, o
       }
     });
 
+    const gl = renderer.getContext();
+    if (gl && typeof gl.makeXRCompatible === "function") {
+      await gl.makeXRCompatible();
+    }
     await renderer.xr.setSession(session);
 
     const viewerSpace = await session.requestReferenceSpace("viewer");
