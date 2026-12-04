@@ -150,6 +150,7 @@ h2 {
   height: 100%;
   object-fit: cover;
   z-index: 0;
+  transform: translateZ(0);
 }
 
 #camera-feed[hidden] {
@@ -162,7 +163,7 @@ model-viewer {
   width: 100%;
   height: clamp(320px, 52vw, 440px);
   display: block;
-  background: transparent;
+  background-color: transparent !important;
   --poster-color: transparent;
 }
 

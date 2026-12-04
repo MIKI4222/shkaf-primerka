@@ -13,16 +13,17 @@ function detectPlatform() {
   const appleMobile =
     /iPhone|iPad|iPod/i.test(ua) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  return { android, appleMobile };
+  const inAppWebView = /Telegram|WhatsApp|FBAN|FBAV|Instagram|wv\)/i.test(ua);
+  return { android, appleMobile, inAppWebView };
 }
 
 function buildAndroidIntentUrl() {
   const absoluteGlb = new URL("./models/wardrobe.glb", window.location.href).href;
   const fallback = encodeURIComponent(window.location.href);
   const encodedGlb = encodeURIComponent(absoluteGlb);
-  return `intent://arvr.google.com/scene-viewer/1.0?file=${encodedGlb}&mode=ar_only&resizable=false&title=${encodeURIComponent(
+  return `intent://arvr.google.com/scene-viewer/1.0?file=${encodedGlb}&mode=ar_preferred&resizable=false&title=${encodeURIComponent(
     WARDROBE.name
-  )}#Intent;scheme=https;package=com.google.ar.core;action=android.intent.action.VIEW;S.browser_fallback_url=${fallback};end;`;
+  )}#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;S.browser_fallback_url=${fallback};end;`;
 }
 
 async function initArExperience() {
@@ -31,13 +32,18 @@ async function initArExperience() {
   const iosLink = document.getElementById("ios-ar-link");
   const statusEl = document.getElementById("ar-status");
   const httpsWarning = document.getElementById("https-warning");
+  const webviewWarning = document.getElementById("webview-warning");
 
-  const { android, appleMobile } = detectPlatform();
+  const { android, appleMobile, inAppWebView } = detectPlatform();
   const isLocalhost = ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
   const hasHttps = window.location.protocol === "https:" || isLocalhost;
 
   if (!hasHttps) {
     httpsWarning.hidden = false;
+  }
+
+  if (inAppWebView && webviewWarning) {
+    webviewWarning.hidden = false;
   }
 
   if (android) {
@@ -80,8 +86,19 @@ function initLiveCamera() {
   const heightInput = document.getElementById("camera-height");
   const heightLabel = document.getElementById("height-label");
   const statusEl = document.getElementById("ar-status");
+  const cameraErrorEl = document.getElementById("camera-error");
 
   let activeStream = null;
+
+  function showCameraError(message) {
+    if (cameraErrorEl) {
+      cameraErrorEl.textContent = message;
+      cameraErrorEl.hidden = !message;
+    }
+    if (message) {
+      statusEl.textContent = message;
+    }
+  }
 
   function applyLivePlacement() {
     const dist = Number(distanceInput.value).toFixed(1);
@@ -126,23 +143,47 @@ function initLiveCamera() {
     }
   }
 
+  async function requestCameraStream() {
+    try {
+      return await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" } },
+        audio: false,
+      });
+    } catch (err) {
+      const name = err?.name || "";
+      if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+        throw err;
+      }
+      return navigator.mediaDevices.getUserMedia({
+        video: true,
+        audio: false,
+      });
+    }
+  }
+
   async function startCamera() {
+    showCameraError("");
     if (!navigator.mediaDevices?.getUserMedia) {
-      statusEl.textContent =
-        "Камера в браузере недоступна: откройте страницу по защищённому HTTPS-адресу (https://...) и разрешите доступ к камере.";
+      showCameraError(
+        "Камера в браузере недоступна: откройте ссылку напрямую в Chrome или Safari (не внутри Telegram/WhatsApp) по адресу https://..."
+      );
       return;
     }
 
     liveBtn.disabled = true;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" } },
-        audio: false,
-      });
+      const stream = await requestCameraStream();
       activeStream = stream;
+      videoEl.muted = true;
+      videoEl.playsInline = true;
+      videoEl.setAttribute("playsinline", "");
       videoEl.srcObject = stream;
       videoEl.hidden = false;
-      await videoEl.play();
+      await videoEl.play().catch((e) => {
+        if (e?.name !== "AbortError") {
+          throw e;
+        }
+      });
 
       viewerWrap.classList.add("camera-active");
       controlsEl.hidden = false;
@@ -154,12 +195,15 @@ function initLiveCamera() {
       stopCamera();
       const name = err?.name || "";
       if (name === "NotAllowedError" || name === "PermissionDeniedError") {
-        statusEl.textContent =
-          "Доступ к камере запрещён. Разрешите доступ к камере в настройках браузера и повторите попытку.";
+        showCameraError(
+          "Доступ к камере запрещён. Нажмите на значок замка/настроек в адресной строке Chrome, разрешите камеру и обновите страницу."
+        );
       } else if (name === "NotFoundError" || name === "DevicesNotFoundError") {
-        statusEl.textContent = "На этом устройстве не найдена камера.";
+        showCameraError("На этом устройстве не найдена камера.");
       } else {
-        statusEl.textContent = `Не удалось включить камеру (${name || "ошибка"}). Убедитесь, что страница открыта по HTTPS и камера не занята другим приложением.`;
+        showCameraError(
+          `Не удалось включить камеру (${name || "ошибка"}). Откройте ссылку напрямую в Chrome и убедитесь, что камера не занята другим приложением.`
+        );
       }
     } finally {
       liveBtn.disabled = false;
@@ -169,6 +213,7 @@ function initLiveCamera() {
   liveBtn.addEventListener("click", () => {
     if (activeStream) {
       stopCamera();
+      showCameraError("");
       statusEl.textContent = "Камера выключена.";
     } else {
       startCamera();
@@ -177,6 +222,7 @@ function initLiveCamera() {
 
   stopBtn.addEventListener("click", () => {
     stopCamera();
+    showCameraError("");
     statusEl.textContent = "Камера выключена.";
   });
 
