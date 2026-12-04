@@ -94,42 +94,30 @@ function initApp() {
     specPillEl.textContent = `${modelInfo.label} · ${state.width} × ${state.height} × ${state.depth} см`;
   }
 
-  function getBaseWardrobeWidthPx() {
+  function layoutWardrobe() {
     const stageH = Math.max(260, stageEl.clientHeight);
     const stageW = Math.max(260, stageEl.clientWidth);
     const natW = wardrobeImgEl.naturalWidth || 700;
     const natH = wardrobeImgEl.naturalHeight || 780;
     const aspect = natW / natH;
 
-    // Height proportional to configured height (240cm is reference height)
-    const targetBaseHeight =
-      state.mode === "photo"
-        ? stageH * 0.56 * (state.height / 240)
-        : stageH * 0.80 * (state.height / 240);
+    const targetHeightPx =
+      (state.mode === "photo" ? stageH * 0.56 : stageH * 0.78) * (state.height / 240);
+    const targetWidthPx = Math.min(stageW * 0.88, targetHeightPx * aspect * (state.width / 180));
 
-    // Width scaled cleanly against configured width relative to 180cm
-    const rawW = targetBaseHeight * aspect * (state.width / 180);
-    return Math.min(stageW * 0.86, rawW);
-  }
-
-  function layoutWardrobe() {
-    const stageH = Math.max(260, stageEl.clientHeight);
-    const baseWidthPx = getBaseWardrobeWidthPx();
-    wardrobeItemEl.style.width = `${baseWidthPx.toFixed(1)}px`;
+    wardrobeItemEl.style.width = `${targetWidthPx.toFixed(1)}px`;
+    wardrobeImgEl.style.height = `${targetHeightPx.toFixed(1)}px`;
 
     // Depth adjusts contact shadow spread subtly
     const depthRatio = state.depth === 45 ? 0.82 : 1.0;
     wardrobeShadowEl.style.height = `${Math.round(22 * depthRatio)}px`;
 
     if (state.mode === "photo") {
-      // Default vertical alignment places bottom plinth right on the oak floor of demo-room.png
-      const defaultOffsetY = stageH * 0.08;
-      const totalY = defaultOffsetY + state.photo.offsetY;
-      wardrobeItemEl.style.transform = `translate(-50%, calc(-50% + ${totalY.toFixed(1)}px)) translateX(${state.photo.offsetX.toFixed(1)}px) scale(${state.photo.scale.toFixed(3)})`;
+      wardrobeItemEl.style.transform = `translate(-50%, ${state.photo.offsetY.toFixed(1)}px) translateX(${state.photo.offsetX.toFixed(1)}px) scale(${state.photo.scale.toFixed(3)})`;
       wardrobePerspEl.style.transform = `perspective(1100px) rotateY(${state.photo.angle}deg)`;
       wardrobeImgEl.style.filter = `brightness(${state.photo.light}) contrast(${1 + (state.photo.light - 1) * 0.12}) drop-shadow(0 10px 18px rgba(24, 18, 14, 0.16))`;
     } else {
-      wardrobeItemEl.style.transform = "translate(-50%, -50%)";
+      wardrobeItemEl.style.transform = "translate(-50%, 0)";
       wardrobePerspEl.style.transform = "none";
       wardrobeImgEl.style.filter = "drop-shadow(0 14px 24px rgba(24, 18, 14, 0.16))";
     }
@@ -172,6 +160,7 @@ function initApp() {
 
   stageEl.addEventListener("pointerdown", (e) => {
     if (state.mode !== "photo") return;
+    e.preventDefault();
     stageEl.setPointerCapture(e.pointerId);
     activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
