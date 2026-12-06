@@ -135,6 +135,25 @@ export function createWebXrArController({ overlayEl, statusEl, onPlacedChange, o
     placedRoot.rotation.set(0, THREE.MathUtils.degToRad(yawDeg), 0);
   }
 
+  function nudgeDistance(deltaMeters) {
+    if (!placedRoot || !isPlaced) return;
+    // Move horizontally away from (+delta) or closer to (-delta) the viewer, keeping Y pinned to the floor
+    const dir = new THREE.Vector3();
+    if (camera) {
+      const camPos = new THREE.Vector3();
+      camera.getWorldPosition(camPos);
+      dir.subVectors(placedRoot.position, camPos);
+      dir.y = 0;
+    }
+    if (dir.lengthSq() < 0.0001) {
+      const yawRad = THREE.MathUtils.degToRad(yawDeg);
+      dir.set(-Math.sin(yawRad), 0, -Math.cos(yawRad));
+    } else {
+      dir.normalize();
+    }
+    placedRoot.position.addScaledVector(dir, deltaMeters);
+  }
+
   function toggleNiche() {
     showNiche = !showNiche;
     if (nicheWire) nicheWire.visible = showNiche;
@@ -287,6 +306,7 @@ export function createWebXrArController({ overlayEl, statusEl, onPlacedChange, o
     placeAtReticle,
     resetPlacement,
     rotateBy,
+    nudgeDistance,
     toggleNiche,
     updateSpecs(nextSpecs) {
       activeSpecs = { ...activeSpecs, ...nextSpecs };

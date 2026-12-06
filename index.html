@@ -277,6 +277,11 @@
             <span>Поворот вида <strong id="yaw-value">23°</strong></span>
             <input id="rotation-slider" type="range" min="-60" max="60" step="1" value="23" />
           </label>
+
+          <label class="rotation-control" for="zoom-slider">
+            <span>Отдаление камеры <strong id="zoom-value">100%</strong></span>
+            <input id="zoom-slider" type="range" min="60" max="240" step="5" value="100" />
+          </label>
         </section>
       </main>
     </div>
@@ -325,7 +330,7 @@
         <div class="ar-sliders-row">
           <label class="ar-slider">
             <span>До стены: <strong id="ar-dist-label">3.4 м</strong></span>
-            <input id="ar-dist-slider" type="range" min="1.4" max="6.2" step="0.1" value="3.4" />
+            <input id="ar-dist-slider" type="range" min="1.4" max="9.0" step="0.1" value="3.4" />
           </label>
           <label class="ar-slider">
             <span>Поворот 3D: <strong id="ar-angle-label">0°</strong></span>
@@ -363,9 +368,11 @@
           Поставить сюда
         </button>
         <div id="xr-placed-actions" class="xr-placed-actions" hidden>
+          <button type="button" id="xr-closer-btn" class="hud-action-btn">Ближе −20 см</button>
+          <button type="button" id="xr-farther-btn" class="hud-action-btn">Дальше +20 см</button>
           <button type="button" id="xr-rot-left" class="hud-action-btn">↺ −15°</button>
           <button type="button" id="xr-rot-right" class="hud-action-btn">↻ +15°</button>
-          <button type="button" id="xr-reposition-btn" class="hud-action-btn">Переставить</button>
+          <button type="button" id="xr-reposition-btn" class="hud-action-btn xr-span-2">Переставить</button>
         </div>
       </div>
     </div>
