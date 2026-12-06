@@ -56,6 +56,7 @@ const state = {
   nicheD: 70,
   viewMode: "room",
   yawDeg: 23,
+  zoomFactor: 1,
   fits: true,
   customTemplate: null,
   ar: {
@@ -102,6 +103,7 @@ function saveStoredMeasurements() {
         nicheD: state.nicheD,
         viewMode: state.viewMode,
         yawDeg: state.yawDeg,
+        zoomFactor: state.zoomFactor,
       })
     );
   } catch {
@@ -133,6 +135,8 @@ function initApp() {
   const roomCaptionEl = document.getElementById("room-caption");
   const rotationSlider = document.getElementById("rotation-slider");
   const yawValueEl = document.getElementById("yaw-value");
+  const zoomSlider = document.getElementById("zoom-slider");
+  const zoomValueEl = document.getElementById("zoom-value");
 
   const openCameraBtn = document.getElementById("open-camera-btn");
   const arModalEl = document.getElementById("ar-modal");
@@ -173,6 +177,8 @@ function initApp() {
   const xrPlacedActions = document.getElementById("xr-placed-actions");
   const xrRotLeftBtn = document.getElementById("xr-rot-left");
   const xrRotRightBtn = document.getElementById("xr-rot-right");
+  const xrCloserBtn = document.getElementById("xr-closer-btn");
+  const xrFartherBtn = document.getElementById("xr-farther-btn");
   const xrRepositionBtn = document.getElementById("xr-reposition-btn");
 
   const modelBtns = Array.from(document.querySelectorAll("[data-model]"));
@@ -216,6 +222,12 @@ function initApp() {
       rotationSlider.value = String(saved.yawDeg);
       yawValueEl.textContent = `${saved.yawDeg}°`;
     }
+    if (typeof saved.zoomFactor === "number" && saved.zoomFactor >= 0.6 && saved.zoomFactor <= 2.4) {
+      state.zoomFactor = saved.zoomFactor;
+      const pct = Math.round(saved.zoomFactor * 100);
+      if (zoomSlider) zoomSlider.value = String(pct);
+      if (zoomValueEl) zoomValueEl.textContent = `${pct}%`;
+    }
   }
 
   const room3D = createRoomPreview3D(roomCanvasEl, {
@@ -223,6 +235,13 @@ function initApp() {
       state.yawDeg = nextYaw;
       rotationSlider.value = String(nextYaw);
       yawValueEl.textContent = `${nextYaw}°`;
+      saveStoredMeasurements();
+    },
+    onZoomChange(nextZoom) {
+      state.zoomFactor = nextZoom;
+      const pct = Math.round(nextZoom * 100);
+      if (zoomSlider) zoomSlider.value = String(pct);
+      if (zoomValueEl) zoomValueEl.textContent = `${pct}%`;
       saveStoredMeasurements();
     },
   });
@@ -295,6 +314,7 @@ function initApp() {
       fits: state.fits,
       viewMode: state.viewMode,
       yawDeg: state.yawDeg,
+      zoomFactor: state.zoomFactor,
     };
   }
 
@@ -420,6 +440,16 @@ function initApp() {
     room3D.update({ yawDeg: state.yawDeg });
     saveStoredMeasurements();
   });
+
+  if (zoomSlider) {
+    zoomSlider.addEventListener("input", () => {
+      const pct = Number(zoomSlider.value);
+      state.zoomFactor = pct / 100;
+      if (zoomValueEl) zoomValueEl.textContent = `${pct}%`;
+      room3D.update({ zoomFactor: state.zoomFactor });
+      saveStoredMeasurements();
+    });
+  }
 
   function selectModel(modelKey) {
     if (modelKey === "custom") {
@@ -721,6 +751,8 @@ function initApp() {
   if (xrRepositionBtn) xrRepositionBtn.addEventListener("click", () => webXrAr.resetPlacement());
   if (xrRotLeftBtn) xrRotLeftBtn.addEventListener("click", () => webXrAr.rotateBy(-15));
   if (xrRotRightBtn) xrRotRightBtn.addEventListener("click", () => webXrAr.rotateBy(15));
+  if (xrCloserBtn) xrCloserBtn.addEventListener("click", () => webXrAr.nudgeDistance(-0.2));
+  if (xrFartherBtn) xrFartherBtn.addEventListener("click", () => webXrAr.nudgeDistance(0.2));
   if (xrNicheBtn) {
     xrNicheBtn.addEventListener("click", () => {
       const visible = webXrAr.toggleNiche();

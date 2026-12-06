@@ -472,7 +472,7 @@ function disposeChildren(group) {
   }
 }
 
-export function createRoomPreview3D(canvasEl, { onYawChange } = {}) {
+export function createRoomPreview3D(canvasEl, { onYawChange, onZoomChange } = {}) {
   const renderer = new THREE.WebGLRenderer({
     canvas: canvasEl,
     antialias: true,
@@ -515,6 +515,7 @@ export function createRoomPreview3D(canvasEl, { onYawChange } = {}) {
     fits: true,
     viewMode: "room", // "room" | "niche"
     yawDeg: 23,
+    zoomFactor: 1,
   };
 
   function resizeIfNeeded() {
@@ -545,12 +546,14 @@ export function createRoomPreview3D(canvasEl, { onYawChange } = {}) {
     const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
     const minFov = Math.min(vFov, hFov);
 
+    const zoom = THREE.MathUtils.clamp(currentParams.zoomFactor || 1, 0.55, 2.4);
+
     if (currentParams.viewMode === "niche") {
       const spanW = Math.max(nW, wW) * 1.28;
       const spanH = Math.max(nH, wH) * 1.22;
       const spanD = Math.max(nD, wD);
       const radius = Math.hypot(spanW / 2, spanH / 2, spanD / 2);
-      const dist = (radius / Math.sin(minFov / 2)) * 1.04;
+      const dist = (radius / Math.sin(minFov / 2)) * 1.04 * zoom;
       const target = new THREE.Vector3(0, Math.max(nH, wH) * 0.48, -rL / 2 + spanD * 0.42);
       const pitchRad = THREE.MathUtils.degToRad(9);
 
@@ -562,7 +565,7 @@ export function createRoomPreview3D(canvasEl, { onYawChange } = {}) {
       camera.lookAt(target);
     } else {
       const radius = Math.hypot(rW / 2, rH / 2, rL / 2);
-      const dist = (radius / Math.sin(minFov / 2)) * 1.05;
+      const dist = (radius / Math.sin(minFov / 2)) * 1.05 * zoom;
       const target = new THREE.Vector3(0, rH * 0.46, 0);
       const pitchRad = THREE.MathUtils.degToRad(14);
 
@@ -659,29 +662,71 @@ export function createRoomPreview3D(canvasEl, { onYawChange } = {}) {
     render();
   }
 
-  // Interactive drag-to-orbit on 3D preview canvas
-  let dragging = false;
+  // Interactive drag-to-orbit + 2-finger pinch & mouse-wheel zoom on 3D preview canvas
+  const roomPointers = new Map();
   let lastX = 0;
+  let pinchStartDist = 0;
+  let pinchStartZoom = 1;
+
+  function pDist(a, b) {
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  }
+
   canvasEl.addEventListener("pointerdown", (e) => {
-    dragging = true;
-    lastX = e.clientX;
     canvasEl.setPointerCapture(e.pointerId);
+    roomPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (roomPointers.size === 1) {
+      lastX = e.clientX;
+    } else if (roomPointers.size === 2) {
+      const [p1, p2] = Array.from(roomPointers.values());
+      pinchStartDist = pDist(p1, p2);
+      pinchStartZoom = currentParams.zoomFactor || 1;
+    }
   });
   canvasEl.addEventListener("pointermove", (e) => {
-    if (!dragging) return;
-    const dx = e.clientX - lastX;
-    lastX = e.clientX;
-    currentParams.yawDeg = Math.max(-65, Math.min(65, Math.round(currentParams.yawDeg + dx * 0.35)));
-    if (typeof onYawChange === "function") {
-      onYawChange(currentParams.yawDeg);
+    if (!roomPointers.has(e.pointerId)) return;
+    roomPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (roomPointers.size === 1) {
+      const dx = e.clientX - lastX;
+      lastX = e.clientX;
+      currentParams.yawDeg = Math.max(-65, Math.min(65, Math.round(currentParams.yawDeg + dx * 0.35)));
+      if (typeof onYawChange === "function") {
+        onYawChange(currentParams.yawDeg);
+      }
+      render();
+    } else if (roomPointers.size === 2 && pinchStartDist > 10) {
+      const [p1, p2] = Array.from(roomPointers.values());
+      const ratio = pinchStartDist / Math.max(20, pDist(p1, p2));
+      currentParams.zoomFactor = THREE.MathUtils.clamp(pinchStartZoom * ratio, 0.6, 2.4);
+      if (typeof onZoomChange === "function") {
+        onZoomChange(currentParams.zoomFactor);
+      }
+      render();
     }
-    render();
   });
-  const endDrag = () => {
-    dragging = false;
+  const endDrag = (e) => {
+    roomPointers.delete(e.pointerId);
+    if (roomPointers.size === 1) {
+      lastX = Array.from(roomPointers.values())[0].x;
+    }
   };
   canvasEl.addEventListener("pointerup", endDrag);
   canvasEl.addEventListener("pointercancel", endDrag);
+
+  canvasEl.addEventListener(
+    "wheel",
+    (e) => {
+      e.preventDefault();
+      const step = e.deltaY > 0 ? 0.1 : -0.1;
+      currentParams.zoomFactor = THREE.MathUtils.clamp((currentParams.zoomFactor || 1) + step, 0.6, 2.4);
+      if (typeof onZoomChange === "function") {
+        onZoomChange(currentParams.zoomFactor);
+      }
+      render();
+    },
+    { passive: false }
+  );
 
   new ResizeObserver(() => render()).observe(canvasEl.parentElement || canvasEl);
 
@@ -931,7 +976,7 @@ export function createLiveCameraAR3D(canvasEl, { onDistanceChange, onWallAngleCh
     } else if (pointers.size === 2 && pinchStartDist > 10) {
       const [p1, p2] = Array.from(pointers.values());
       const ratio = pinchStartDist / Math.max(20, dist2(p1, p2));
-      state.distM = THREE.MathUtils.clamp(pinchStartMeters * ratio, 1.4, 6.2);
+      state.distM = THREE.MathUtils.clamp(pinchStartMeters * ratio, 1.4, 9.0);
       if (typeof onDistanceChange === "function") {
         onDistanceChange(state.distM);
       }
@@ -1007,7 +1052,7 @@ export function createLiveCameraAR3D(canvasEl, { onDistanceChange, onWallAngleCh
     },
 
     setDistance(distM) {
-      state.distM = THREE.MathUtils.clamp(distM, 1.4, 6.2);
+      state.distM = THREE.MathUtils.clamp(distM, 1.4, 9.0);
       renderOnce();
     },
 

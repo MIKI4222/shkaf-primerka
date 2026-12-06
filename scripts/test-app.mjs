@@ -75,6 +75,8 @@ function main() {
     "xr-overlay",
     "custom-glb-input",
     "ar-freeze-btn",
+    "zoom-slider",
+    "xr-farther-btn",
   ]) {
     assert.ok(html.includes(`id="${id}"`), `Missing #${id} in index.html`);
   }
