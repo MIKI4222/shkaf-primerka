@@ -335,6 +335,202 @@ export function loadFacadeTexture(modelKey, srcUrl) {
   return promise;
 }
 
+let cachedEnvTex = null;
+function applyStudioEnvironment(renderer, scene) {
+  try {
+    if (!cachedEnvTex) {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 256;
+      const ctx = c.getContext("2d");
+      // Soft realistic apartment interior gradient (warm ceiling, daylight walls, warm oak floor)
+      const grad = ctx.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0.0, "#f9f6f0");
+      grad.addColorStop(0.32, "#ece5da");
+      grad.addColorStop(0.5, "#dfd7cb");
+      grad.addColorStop(0.55, "#c5b9a8");
+      grad.addColorStop(1.0, "#8f8170");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 256);
+
+      // Soft daylight window reflection patches (gives mirror & Lacobel glass believable depth)
+      ctx.fillStyle = "rgba(255, 252, 245, 0.85)";
+      ctx.fillRect(64, 48, 92, 108);
+      ctx.fillStyle = "rgba(255, 250, 240, 0.55)";
+      ctx.fillRect(340, 40, 110, 96);
+      // Warm ceiling light strip
+      ctx.fillStyle = "rgba(255, 246, 228, 0.9)";
+      ctx.fillRect(180, 14, 152, 18);
+      // Subtle vertical window mullions
+      ctx.fillStyle = "rgba(180, 170, 158, 0.45)";
+      ctx.fillRect(108, 48, 4, 108);
+      ctx.fillRect(64, 98, 92, 4);
+
+      cachedEnvTex = new THREE.CanvasTexture(c);
+      cachedEnvTex.mapping = THREE.EquirectangularReflectionMapping;
+      cachedEnvTex.colorSpace = THREE.SRGBColorSpace;
+    }
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    const envRT = pmrem.fromEquirectangular(cachedEnvTex);
+    scene.environment = envRT.texture;
+    pmrem.dispose();
+  } catch {
+    // Fallback gracefully if PMREM is unavailable
+  }
+}
+
+function buildKupeRealisticGroup(widthM, heightM, depthM) {
+  const group = new THREE.Group();
+  const x0 = -widthM / 2;
+  const x1 = widthM / 2;
+  const z0 = 0;
+  const z1 = depthM;
+
+  const sideT = 0.024;
+  const topT = 0.026;
+  const plinthH = 0.068;
+  const bottomT = 0.022;
+  const doorZoneD = Math.min(0.088, depthM * 0.28);
+  const innerBackZ = z1 - doorZoneD;
+
+  const openX0 = x0 + sideT;
+  const openX1 = x1 - sideT;
+  const openW = openX1 - openX0;
+  const openY0 = plinthH + bottomT;
+  const openY1 = heightM - topT;
+
+  const mats = {
+    carcass: new THREE.MeshPhysicalMaterial({
+      color: 0xada49b,
+      roughness: 0.48,
+      metalness: 0.0,
+      clearcoat: 0.08,
+      clearcoatRoughness: 0.35,
+    }),
+    plinth: new THREE.MeshStandardMaterial({
+      color: 0x544e48,
+      roughness: 0.65,
+      metalness: 0.0,
+    }),
+    recess: new THREE.MeshStandardMaterial({
+      color: 0x1c1a18,
+      roughness: 0.9,
+      metalness: 0.0,
+    }),
+    aluminum: new THREE.MeshPhysicalMaterial({
+      color: 0xccc8c2,
+      roughness: 0.24,
+      metalness: 0.9,
+      clearcoat: 0.15,
+      clearcoatRoughness: 0.2,
+      envMapIntensity: 1.15,
+    }),
+    glossDoor: new THREE.MeshPhysicalMaterial({
+      color: 0xc4bcb3,
+      roughness: 0.15,
+      metalness: 0.04,
+      clearcoat: 0.9,
+      clearcoatRoughness: 0.06,
+      envMapIntensity: 0.95,
+    }),
+    mirror: new THREE.MeshPhysicalMaterial({
+      color: 0xdae0e4,
+      roughness: 0.05,
+      metalness: 0.96,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.03,
+      envMapIntensity: 1.3,
+    }),
+  };
+
+  const geos = [];
+  const addBox = (matKey, ax0, ay0, az0, ax1, ay1, az1) => {
+    const bw = Math.max(0.001, ax1 - ax0);
+    const bh = Math.max(0.001, ay1 - ay0);
+    const bd = Math.max(0.001, az1 - az0);
+    const geo = new THREE.BoxGeometry(bw, bh, bd);
+    geos.push(geo);
+    const mesh = new THREE.Mesh(geo, mats[matKey]);
+    mesh.position.set((ax0 + ax1) / 2, (ay0 + ay1) / 2, (az0 + az1) / 2);
+    group.add(mesh);
+  };
+
+  // Outer carcass
+  addBox("carcass", x0, 0, z0, openX0, heightM, z1);
+  addBox("carcass", openX1, 0, z0, x1, heightM, z1);
+  addBox("carcass", openX0, openY1, z0, openX1, heightM, z1);
+  addBox("carcass", openX0, plinthH, z0, openX1, openY0, z1);
+  addBox("carcass", openX0, openY0, z0, openX1, openY1, innerBackZ);
+
+  // Recessed floor plinth & dark interior recess
+  addBox("plinth", openX0, 0, z0, openX1, plinthH, z1 - 0.024);
+  addBox("recess", openX0 + 0.002, openY0 + 0.002, innerBackZ, openX1 - 0.002, openY1 - 0.002, innerBackZ + 0.004);
+
+  // Top & bottom anodized aluminum double-track rails
+  addBox("aluminum", openX0, openY1 - 0.038, z1 - 0.068, openX1, openY1, z1 - 0.004);
+  addBox("aluminum", openX0, openY1 - 0.042, z1 - 0.01, openX1, openY1, z1 - 0.002);
+  addBox("aluminum", openX0, openY0, z1 - 0.066, openX1, openY0 + 0.012, z1 - 0.005);
+  addBox("aluminum", openX0, openY0 + 0.012, z1 - 0.024, openX1, openY0 + 0.017, z1 - 0.016);
+  addBox("aluminum", openX0, openY0 + 0.012, z1 - 0.056, openX1, openY0 + 0.017, z1 - 0.048);
+
+  // 3 staggered sliding doors
+  const doorY0 = openY0 + 0.015;
+  const doorY1 = openY1 - 0.036;
+  const doorH = doorY1 - doorY0;
+  const overlap = 0.024;
+  const doorW = (openW + 2 * overlap) / 3;
+  const stileW = 0.026;
+  const railH = 0.026;
+
+  const doors = [
+    { dx0: openX0 + 0.002, dx1: openX0 + doorW, zCenter: z1 - 0.052, isCenter: false },
+    { dx0: openX0 + doorW - overlap, dx1: openX0 + 2 * doorW - overlap, zCenter: z1 - 0.022, isCenter: true },
+    { dx0: openX1 - doorW, dx1: openX1 - 0.002, zCenter: z1 - 0.052, isCenter: false },
+  ];
+
+  for (const d of doors) {
+    const dz0 = d.zCenter - 0.01;
+    const dz1 = d.zCenter + 0.01;
+    addBox("aluminum", d.dx0, doorY0, dz0, d.dx0 + stileW, doorY1, dz1);
+    addBox("aluminum", d.dx1 - stileW, doorY0, dz0, d.dx1, doorY1, dz1);
+    addBox("aluminum", d.dx0, doorY0, dz1, d.dx0 + 0.011, doorY1, dz1 + 0.006);
+    addBox("aluminum", d.dx1 - 0.011, doorY0, dz1, d.dx1, doorY1, dz1 + 0.006);
+    addBox("aluminum", d.dx0 + stileW, doorY1 - railH, dz0 + 0.002, d.dx1 - stileW, doorY1, dz1 - 0.001);
+    addBox("aluminum", d.dx0 + stileW, doorY0, dz0 + 0.002, d.dx1 - stileW, doorY0 + railH, dz1 - 0.001);
+
+    if (d.isCenter) {
+      addBox("mirror", d.dx0 + stileW, doorY0 + railH, dz0 + 0.005, d.dx1 - stileW, doorY1 - railH, dz1 - 0.004);
+    } else {
+      addBox("glossDoor", d.dx0 + stileW, doorY0 + railH, dz0 + 0.005, d.dx1 - stileW, doorY1 - railH, dz1 - 0.004);
+      const div1Y = doorY0 + doorH * 0.22;
+      const div2Y = doorY0 + doorH * 0.78;
+      addBox("aluminum", d.dx0 + stileW, div1Y - 0.004, dz0 + 0.004, d.dx1 - stileW, div1Y + 0.004, dz1 - 0.001);
+      addBox("aluminum", d.dx0 + stileW, div2Y - 0.004, dz0 + 0.004, d.dx1 - stileW, div2Y + 0.004, dz1 - 0.001);
+    }
+  }
+
+  // Soft floor contact shadow
+  const floorShadowGeo = new THREE.PlaneGeometry(widthM * 1.24, depthM * 1.55);
+  const floorShadowMat = new THREE.MeshBasicMaterial({
+    map: getFloorShadowTex(),
+    transparent: true,
+    depthWrite: false,
+  });
+  const floorShadow = new THREE.Mesh(floorShadowGeo, floorShadowMat);
+  floorShadow.rotation.x = -Math.PI / 2;
+  floorShadow.position.set(0, 0.002, depthM * 0.52);
+  group.add(floorShadow);
+
+  group.userData.disposeGroup = () => {
+    geos.forEach((g) => g.dispose());
+    Object.values(mats).forEach((m) => m.dispose());
+    floorShadowGeo.dispose();
+    floorShadowMat.dispose();
+  };
+  return group;
+}
+
 export function buildWardrobeMeshGroup({
   modelKey,
   srcUrl,
@@ -344,6 +540,9 @@ export function buildWardrobeMeshGroup({
   customTemplate = null,
   onTextureReady,
 }) {
+  if (modelKey === "kupe") {
+    return buildKupeRealisticGroup(widthM, heightM, depthM);
+  }
   const group = new THREE.Group();
 
   if (modelKey === "custom" && customTemplate && customTemplate.scene) {
@@ -492,6 +691,7 @@ export function createRoomPreview3D(canvasEl, { onYawChange, onZoomChange } = {}
   renderer.setClearColor(0xf6f4ef, 1);
 
   const scene = new THREE.Scene();
+  applyStudioEnvironment(renderer, scene);
   const camera = new THREE.PerspectiveCamera(42, 1.3, 0.05, 40);
 
   const hemi = new THREE.HemisphereLight(0xfffcf6, 0xd8cfc2, 1.35);
@@ -780,6 +980,7 @@ export function createLiveCameraAR3D(canvasEl, { onDistanceChange, onWallAngleCh
   renderer.setClearColor(0x000000, 0);
 
   const scene = new THREE.Scene();
+  applyStudioEnvironment(renderer, scene);
   const camera = new THREE.PerspectiveCamera(72, 1, 0.05, 35);
   const EYE_HEIGHT_M = 1.2;
 
