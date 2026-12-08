@@ -16,12 +16,14 @@ const MODELS = {
     shortLabel: "SHK-276",
     src: "./assets/facade/kupe.png",
     glb: "./assets/shk276/wardrobe.glb",
+    fixedDims: { width: 220, height: 235, depth: 66 },
   },
   ledger: {
     label: "Шкаф-купе «Ясень тёмный»",
     shortLabel: "Ясень тёмный",
     src: "./assets/facade/kupe.png",
     glb: "./assets/ledger/wardrobe.glb",
+    fixedDims: { width: 150, height: 200, depth: 57 },
   },
   kupe: {
     label: "Шкаф-купе",
@@ -63,13 +65,13 @@ const MODELS = {
 
 const state = {
   model: "shk276",
-  width: 180,
-  height: 240,
-  depth: 60,
+  width: 220,
+  height: 235,
+  depth: 66,
   roomW: 360,
   roomH: 260,
   roomL: 420,
-  nicheW: 200,
+  nicheW: 240,
   nicheH: 250,
   nicheD: 70,
   viewMode: "room",
@@ -132,6 +134,7 @@ function saveStoredMeasurements() {
 function initApp() {
   const headingEl = document.getElementById("wardrobe-heading");
   const dimsLineEl = document.getElementById("wardrobe-dims-line");
+  const sizeDetailsEl = document.querySelector(".wardrobe-size-details");
   const sizeDetailsSummary = document.querySelector(".wardrobe-size-details summary");
 
   const formEl = document.getElementById("measurements-form");
@@ -222,9 +225,13 @@ function initApp() {
   const saved = readStoredMeasurements();
   if (saved) {
     if (MODELS[saved.model]) state.model = saved.model;
-    if (saved.width) state.width = Number(saved.width);
-    if (saved.height) state.height = Number(saved.height);
-    if (saved.depth) state.depth = Number(saved.depth);
+    if (MODELS[state.model]?.fixedDims) {
+      Object.assign(state, MODELS[state.model].fixedDims);
+    } else {
+      if (saved.width) state.width = Number(saved.width);
+      if (saved.height) state.height = Number(saved.height);
+      if (saved.depth) state.depth = Number(saved.depth);
+    }
     if (saved.roomW) roomWInput.value = String(saved.roomW);
     if (saved.roomH) roomHInput.value = String(saved.roomH);
     if (saved.roomL) roomLInput.value = String(saved.roomL);
@@ -307,9 +314,15 @@ function initApp() {
       b.classList.toggle("is-active", Number(b.dataset.depth) === state.depth);
     });
 
+    const info = getActiveModelInfo();
     const dimsText = `${state.width} × ${state.height} × ${state.depth} см`;
-    headingEl.textContent = getActiveModelInfo().label;
-    dimsLineEl.textContent = dimsText;
+    headingEl.textContent = info.label;
+    dimsLineEl.textContent = info.fixedDims
+      ? `${dimsText} (заводской размер 3D)`
+      : dimsText;
+    if (sizeDetailsEl) {
+      sizeDetailsEl.hidden = Boolean(info.fixedDims);
+    }
     if (sizeDetailsSummary) {
       sizeDetailsSummary.textContent = `Изменить габариты самого шкафа (${dimsText})`;
     }
@@ -398,7 +411,7 @@ function initApp() {
     }
 
     const bestWidth = [...WIDTH_OPTIONS].reverse().find((opt) => opt <= effW);
-    if (dw < 0 && bestWidth && bestWidth !== state.width) {
+    if (!getActiveModelInfo().fixedDims && dw < 0 && bestWidth && bestWidth !== state.width) {
       autoFitWidthBtn.dataset.targetWidth = String(bestWidth);
       autoFitWidthBtn.textContent = `Подобрать подходящую ширину (${bestWidth} см)`;
       autoFitWidthBtn.hidden = false;
@@ -477,7 +490,15 @@ function initApp() {
       return;
     }
     if (!MODELS[modelKey]) return;
+    const prevFixed = Boolean(MODELS[state.model]?.fixedDims);
     state.model = modelKey;
+    if (MODELS[modelKey].fixedDims) {
+      Object.assign(state, MODELS[modelKey].fixedDims);
+    } else if (prevFixed) {
+      state.width = 180;
+      state.height = 240;
+      state.depth = 60;
+    }
     validateAndApply({ strict: false });
   }
 
@@ -822,13 +843,7 @@ function initApp() {
     }
 
     if (apple) {
-      if (state.model === "shk276" || state.model === "ledger") {
-        const fixedNote =
-          state.model === "shk276" ? "220 × 235 × 66 см" : "150 × 200 × 57 см";
-        nativeArNote.textContent = `Откроется AR Quick Look (iPhone): эта студийная 3D-модель ставится в своём заводском размере (${fixedNote}). Для точной примерки под ваши ${dims} выберите «Купе кашемир».`;
-      } else {
-        nativeArNote.textContent = `Откроется AR Quick Look (iPhone): наведите камеру на пол у стены и нажмите на место — шкаф ${dims} встанет в реальном размере.`;
-      }
+      nativeArNote.textContent = `Откроется AR Quick Look (iPhone): наведите камеру на пол у стены и нажмите на место — шкаф ${dims} встанет в реальном размере.`;
     } else if (android) {
       nativeArNote.textContent =
         state.model === "custom"
