@@ -11,6 +11,12 @@ const MEASUREMENTS_STORAGE_KEY = "wardrobe-measurements-v1";
 const WIDTH_OPTIONS = [120, 150, 180, 200, 240];
 
 const MODELS = {
+  shk276: {
+    label: "Шкаф-купе SHK-276",
+    shortLabel: "SHK-276",
+    src: "./assets/wardrobe-kupe.png",
+    glb: "./assets/shk276/wardrobe.glb",
+  },
   kupe: {
     label: "Шкаф-купе",
     shortLabel: "Шкаф-купе",
@@ -50,7 +56,7 @@ const MODELS = {
 };
 
 const state = {
-  model: "kupe",
+  model: "shk276",
   width: 180,
   height: 240,
   depth: 60,
@@ -203,7 +209,7 @@ function initApp() {
         src: "",
       };
     }
-    return MODELS[state.model] || MODELS.kupe;
+    return MODELS[state.model] || MODELS.shk276;
   }
 
   // Restore saved session measurements if available
@@ -768,7 +774,7 @@ function initApp() {
 
   // Native AR 1:1: WebXR (Android Chrome) -> Scene Viewer fallback (Android GLB) / AR Quick Look (iPhone USDZ)
   function nativeArBasePath() {
-    const model = state.model === "custom" ? "kupe" : state.model;
+    const model = state.model === "custom" ? "shk276" : state.model;
     return `/ar/m/${model}/${state.width}x${state.height}x${state.depth}`;
   }
 

@@ -4,7 +4,7 @@
 //   /ar/m/<model>/<W>x<H>x<D>.usdz  -> iPhone  (AR Quick Look)
 // W/H/D are centimetres. Everything else is served as a normal static asset.
 
-const MODELS = ["kupe", "walnut", "loft", "cream", "oak", "graphite"];
+const MODELS = ["shk276", "kupe", "walnut", "loft", "cream", "oak", "graphite"];
 
 const CARCASS_SRGB = {
   kupe: [171, 163, 156],
@@ -25,7 +25,7 @@ function srgbToLinear(c) {
 }
 
 export function parseArPath(pathname) {
-  const m = /^\/ar\/m\/([a-z]+)\/(\d{2,3})x(\d{2,3})x(\d{2,3})\.(glb|usdz)$/.exec(pathname);
+  const m = /^\/ar\/m\/([a-z0-9]+)\/(\d{2,3})x(\d{2,3})x(\d{2,3})\.(glb|usdz)$/.exec(pathname);
   if (!m) return null;
   const model = m[1];
   if (!MODELS.includes(model)) return null;
@@ -879,6 +879,21 @@ export default {
     const spec = parseArPath(url.pathname);
     if (!spec) {
       return env.ASSETS.fetch(request);
+    }
+
+    if (spec.model === "shk276") {
+      const assetPath =
+        spec.format === "glb" ? "/assets/shk276/wardrobe.glb" : "/assets/shk276/wardrobe.usdz";
+      const assetRes = await env.ASSETS.fetch(new URL(assetPath, url));
+      if (!assetRes.ok) {
+        return new Response("3D model not found", { status: 404 });
+      }
+      return new Response(assetRes.body, {
+        headers: {
+          ...CORS,
+          "content-type": spec.format === "glb" ? "model/gltf-binary" : "model/vnd.usdz+zip",
+        },
+      });
     }
 
     let payload = null;

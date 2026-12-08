@@ -29,5 +29,8 @@ for (const model of ["kupe", "walnut", "loft", "cream", "oak", "graphite"]) {
     console.log(messages.filter((m) => m.severity === 0));
   }
 }
+const shkGlb = new Uint8Array(fs.readFileSync(path.join(pub, "assets", "shk276", "wardrobe.glb")));
+const shkReport = await validator.validateBytes(shkGlb);
+console.log("shk276 (external Sketchfab GLB) errors:", shkReport.issues.numErrors, "warnings:", shkReport.issues.numWarnings);
 if (failed) process.exit(1);
 console.log("KHRONOS glTF-VALIDATOR: NO ERRORS");

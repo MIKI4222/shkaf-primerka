@@ -43,6 +43,8 @@ function main() {
   for (const model of ["kupe", "walnut", "loft", "cream", "oak", "graphite"]) {
     assertFile(`assets/facade/${model}.png`, 100000);
   }
+  assertFile("assets/shk276/wardrobe.glb", 500000);
+  assertFile("assets/shk276/wardrobe.usdz", 500000);
 
   // Native AR is served by the Cloudflare worker (real-size GLB/USDZ on demand)
   assertFile("_worker.js", 3000);
