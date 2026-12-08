@@ -13,6 +13,14 @@ export async function parseCustomGlbBuffer(arrayBuffer, fileName = "Своя м�
     throw new Error("GLB does not contain a 3D scene");
   }
 
+  // Hide/discard stray flat floor-plane helper meshes exported by Sketchfab (e.g. "FLOOR")
+  root.traverse((obj) => {
+    if (obj.isMesh && /^floor$/i.test((obj.name || "").trim())) {
+      obj.visible = false;
+      if (obj.parent) obj.parent.remove(obj);
+    }
+  });
+
   root.updateMatrixWorld(true);
   const rawBox = new THREE.Box3().setFromObject(root);
   const rawSize = new THREE.Vector3();
