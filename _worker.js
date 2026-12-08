@@ -873,6 +873,72 @@ const CORS = {
   "cache-control": "public, max-age=3600",
 };
 
+const EXTERNAL_GLB_BOUNDS = {
+  shk276: {
+    min: [-16108.505859375, -0.00004030765694551519, -540.8033453915415],
+    size: [2195.23828125, 2354.7172016413674, 657.8603464712347],
+    hideFloor: false,
+  },
+  ledger: {
+    min: [-74.89471817048047, -9.387729856617423e-7, -52.67875086547852],
+    size: [149.77488708496094, 200.09820650517923, 57.09046173095708],
+    hideFloor: true,
+  },
+};
+
+export function scaleExternalGlb(glbBytes, model, W, H, D) {
+  const bounds = EXTERNAL_GLB_BOUNDS[model];
+  if (!bounds) return glbBytes;
+
+  const dv = new DataView(glbBytes.buffer, glbBytes.byteOffset, glbBytes.byteLength);
+  if (dv.getUint32(0, true) !== 0x46546c67) return glbBytes;
+  const jsonLen = dv.getUint32(12, true);
+  const jsonText = new TextDecoder().decode(glbBytes.subarray(20, 20 + jsonLen));
+  const gltf = JSON.parse(jsonText);
+
+  if (bounds.hideFloor && Array.isArray(gltf.nodes) && Array.isArray(gltf.meshes)) {
+    const floorMeshIdx = gltf.meshes.findIndex((m) => /^floor$/i.test((m.name || "").trim()));
+    if (floorMeshIdx >= 0) {
+      for (const n of gltf.nodes) {
+        if (n.mesh === floorMeshIdx) {
+          delete n.mesh;
+        }
+      }
+    }
+  }
+
+  const sx = W / bounds.size[0];
+  const sy = H / bounds.size[1];
+  const sz = D / bounds.size[2];
+  const cx = bounds.min[0] + bounds.size[0] / 2;
+  const minY = bounds.min[1];
+  const cz = bounds.min[2] + bounds.size[2] / 2;
+  const tx = -cx * sx;
+  const ty = -minY * sy;
+  const tz = -cz * sz;
+
+  const scene = gltf.scenes[gltf.scene || 0];
+  const origNodes = scene.nodes ? [...scene.nodes] : [];
+  const wrapperIdx = gltf.nodes.length;
+  gltf.nodes.push({
+    name: `Scaled_${model}_${Math.round(W * 100)}x${Math.round(H * 100)}x${Math.round(D * 100)}`,
+    children: origNodes,
+    matrix: [sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, sz, 0, tx, ty, tz, 1],
+  });
+  scene.nodes = [wrapperIdx];
+
+  const newJson = padTo(encoder.encode(JSON.stringify(gltf)), 4, 0x20);
+  const binChunk = glbBytes.subarray(20 + jsonLen);
+  const total = 12 + 8 + newJson.length + binChunk.length;
+  const head = new DataView(new ArrayBuffer(20));
+  head.setUint32(0, 0x46546c67, true);
+  head.setUint32(4, 2, true);
+  head.setUint32(8, total, true);
+  head.setUint32(12, newJson.length, true);
+  head.setUint32(16, 0x4e4f534a, true);
+  return concatBytes([new Uint8Array(head.buffer), newJson, binChunk]);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -890,11 +956,15 @@ export default {
       if (!assetRes.ok) {
         return new Response("3D model not found", { status: 404 });
       }
+      if (spec.format === "glb") {
+        const raw = new Uint8Array(await assetRes.arrayBuffer());
+        const { W, H, D } = dimsMeters(spec);
+        return new Response(scaleExternalGlb(raw, spec.model, W, H, D), {
+          headers: { ...CORS, "content-type": "model/gltf-binary" },
+        });
+      }
       return new Response(assetRes.body, {
-        headers: {
-          ...CORS,
-          "content-type": spec.format === "glb" ? "model/gltf-binary" : "model/vnd.usdz+zip",
-        },
+        headers: { ...CORS, "content-type": "model/vnd.usdz+zip" },
       });
     }
 

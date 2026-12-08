@@ -822,7 +822,13 @@ function initApp() {
     }
 
     if (apple) {
-      nativeArNote.textContent = `Откроется AR Quick Look (iPhone): наведите камеру на пол у стены и нажмите на место — шкаф ${dims} встанет в реальном размере.`;
+      if (state.model === "shk276" || state.model === "ledger") {
+        const fixedNote =
+          state.model === "shk276" ? "220 × 235 × 66 см" : "150 × 200 × 57 см";
+        nativeArNote.textContent = `Откроется AR Quick Look (iPhone): эта студийная 3D-модель ставится в своём заводском размере (${fixedNote}). Для точной примерки под ваши ${dims} выберите «Купе кашемир».`;
+      } else {
+        nativeArNote.textContent = `Откроется AR Quick Look (iPhone): наведите камеру на пол у стены и нажмите на место — шкаф ${dims} встанет в реальном размере.`;
+      }
     } else if (android) {
       nativeArNote.textContent =
         state.model === "custom"
