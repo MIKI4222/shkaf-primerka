@@ -86,19 +86,36 @@ function main() {
       };
       close(pos.max, [w / 2, h, d / 2], `${model} GLB carcass max`);
       close(pos.min, [-w / 2, 0, -d / 2], `${model} GLB carcass min`);
-      assert.equal(json.images[0].mimeType, "image/png");
-      assert.ok(binLen > png.length, "GLB embeds the facade PNG");
+      if (model === "kupe") {
+        assert.equal(json.materials.length, 6, "kupe GLB has 6 PBR materials");
+        assert.equal(json.meshes[0].primitives.length, 6, "kupe GLB has 6 architectural primitives");
+      } else {
+        assert.equal(json.images[0].mimeType, "image/png");
+        assert.ok(binLen > png.length, "GLB embeds the facade PNG");
+      }
 
       const usda = buildUsda(spec);
       assert.ok(usda.startsWith("#usda 1.0"));
       assert.match(usda, /upAxis = "Y"/);
       assert.match(usda, /metersPerUnit = 1/);
-      assert.match(usda, /@facade\.png@/);
+      if (model === "kupe") {
+        assert.match(usda, /SilverMirrorMat/);
+        assert.match(usda, /BrushedAluminumMat/);
+        assert.match(usda, /CashmereLacobelMat/);
+        assert.match(usda, /inputs:clearcoat/);
+      } else {
+        assert.match(usda, /@facade\.png@/);
+      }
 
       const entries = readUsdz(buildUsdzModel(spec, png));
-      assert.deepEqual(entries.map((e) => e.name), ["wardrobe.usda", "facade.png"]);
-      assert.ok(new TextDecoder().decode(entries[0].data.subarray(0, 9)) === "#usda 1.0");
-      assert.equal(entries[1].data.length, png.length);
+      if (model === "kupe") {
+        assert.deepEqual(entries.map((e) => e.name), ["wardrobe.usda"]);
+        assert.ok(new TextDecoder().decode(entries[0].data.subarray(0, 9)) === "#usda 1.0");
+      } else {
+        assert.deepEqual(entries.map((e) => e.name), ["wardrobe.usda", "facade.png"]);
+        assert.ok(new TextDecoder().decode(entries[0].data.subarray(0, 9)) === "#usda 1.0");
+        assert.equal(entries[1].data.length, png.length);
+      }
     }
   }
   console.log("AR MODEL GENERATOR (GLB + USDZ) ASSERTIONS PASSED");
