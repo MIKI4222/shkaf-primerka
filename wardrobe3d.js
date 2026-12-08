@@ -63,6 +63,14 @@ export async function parseCustomGlbBuffer(arrayBuffer, fileName = "Своя м�
 }
 
 const MODEL_FINISHES = {
+  kupe: {
+    base: "#aba39c",
+    dark: "#938b84",
+    light: "#bdb6af",
+    plinth: "#6f6861",
+    grain: false,
+    roughness: 0.45,
+  },
   walnut: {
     base: "#684226",
     dark: "#472a15",
@@ -501,8 +509,8 @@ export function createRoomPreview3D(canvasEl, { onYawChange, onZoomChange } = {}
   scene.add(contentGroup);
 
   let currentParams = {
-    modelKey: "walnut",
-    modelSrc: "./assets/wardrobe-walnut.png",
+    modelKey: "kupe",
+    modelSrc: "./assets/wardrobe-kupe.png",
     wardrobeW: 180,
     wardrobeH: 240,
     wardrobeD: 60,
@@ -792,8 +800,8 @@ export function createLiveCameraAR3D(canvasEl, { onDistanceChange, onWallAngleCh
 
   let state = {
     active: false,
-    modelKey: "walnut",
-    modelSrc: "./assets/wardrobe-walnut.png",
+    modelKey: "kupe",
+    modelSrc: "./assets/wardrobe-kupe.png",
     wardrobeW: 180,
     wardrobeH: 240,
     wardrobeD: 60,

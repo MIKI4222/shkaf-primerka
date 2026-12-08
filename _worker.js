@@ -4,9 +4,10 @@
 //   /ar/m/<model>/<W>x<H>x<D>.usdz  -> iPhone  (AR Quick Look)
 // W/H/D are centimetres. Everything else is served as a normal static asset.
 
-const MODELS = ["walnut", "loft", "cream", "oak", "graphite"];
+const MODELS = ["kupe", "walnut", "loft", "cream", "oak", "graphite"];
 
 const CARCASS_SRGB = {
+  kupe: [171, 163, 156],
   walnut: [72, 44, 24],
   loft: [44, 33, 26],
   cream: [214, 203, 187],
