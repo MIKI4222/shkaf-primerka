@@ -86,11 +86,15 @@ function boxGeometry(x0, y0, z0, x1, y1, z1) {
     0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0,
   ];
   const indices = [];
+  const uvsGltf = [];
+  const uvsUsd = [];
   for (let face = 0; face < 6; face++) {
     const b = face * 4;
     indices.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    uvsGltf.push(0, 1, 1, 1, 1, 0, 0, 0);
+    uvsUsd.push(0, 0, 1, 0, 1, 1, 0, 1);
   }
-  return { positions, normals, indices };
+  return { positions, normals, indices, uvsGltf, uvsUsd };
 }
 
 function dimsMeters(spec) {
@@ -103,49 +107,55 @@ const KUPE_MATERIALS = {
     name: "CashmereCarcass",
     srgb: [173, 164, 155],
     metallic: 0.0,
-    roughness: 0.48,
-    clearcoat: 0.08,
+    roughness: 0.52,
+    clearcoat: 0.06,
     clearcoatRoughness: 0.35,
+    texKey: "carcass",
+    file: "carcass.png",
   },
   plinth: {
     name: "RecessedPlinth",
-    srgb: [84, 78, 72],
+    srgb: [74, 68, 62],
     metallic: 0.0,
-    roughness: 0.65,
+    roughness: 0.7,
     clearcoat: 0.0,
     clearcoatRoughness: 0.5,
   },
   recess: {
     name: "InnerShadow",
-    srgb: [28, 26, 24],
+    srgb: [23, 21, 19],
     metallic: 0.0,
-    roughness: 0.9,
+    roughness: 0.92,
     clearcoat: 0.0,
     clearcoatRoughness: 0.9,
   },
   aluminum: {
     name: "BrushedAluminum",
     srgb: [204, 200, 194],
-    metallic: 0.9,
-    roughness: 0.24,
-    clearcoat: 0.15,
+    metallic: 0.88,
+    roughness: 0.25,
+    clearcoat: 0.18,
     clearcoatRoughness: 0.2,
+    texKey: "aluminum",
+    file: "aluminum.png",
   },
   glossDoor: {
     name: "CashmereLacobel",
     srgb: [196, 188, 179],
-    metallic: 0.04,
-    roughness: 0.15,
-    clearcoat: 0.9,
+    metallic: 0.03,
+    roughness: 0.16,
+    clearcoat: 0.92,
     clearcoatRoughness: 0.06,
+    texKey: "door",
+    file: "door.png",
   },
   mirror: {
     name: "SilverMirror",
-    srgb: [218, 224, 228],
+    srgb: [220, 226, 230],
     metallic: 0.96,
-    roughness: 0.05,
+    roughness: 0.04,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.03,
+    clearcoatRoughness: 0.02,
   },
 };
 
@@ -220,13 +230,18 @@ export function buildKupeParts(W, H, D) {
     const dz0 = d.zCenter - 0.01;
     const dz1 = d.zCenter + 0.01;
 
-    // 4-sided aluminum perimeter frame + protruding ergonomic vertical handle lips
+    // 4-sided aluminum perimeter frame + 2-step chamfered ergonomic C-handle lips
     add("aluminum", d.dx0, doorY0, dz0, d.dx0 + stileW, doorY1, dz1);
     add("aluminum", d.dx1 - stileW, doorY0, dz0, d.dx1, doorY1, dz1);
-    add("aluminum", d.dx0, doorY0, dz1, d.dx0 + 0.011, doorY1, dz1 + 0.006);
-    add("aluminum", d.dx1 - 0.011, doorY0, dz1, d.dx1, doorY1, dz1 + 0.006);
+    add("aluminum", d.dx0, doorY0, dz1, d.dx0 + 0.014, doorY1, dz1 + 0.004);
+    add("aluminum", d.dx0 + 0.002, doorY0, dz1 + 0.004, d.dx0 + 0.01, doorY1, dz1 + 0.007);
+    add("aluminum", d.dx1 - 0.014, doorY0, dz1, d.dx1, doorY1, dz1 + 0.004);
+    add("aluminum", d.dx1 - 0.01, doorY0, dz1 + 0.004, d.dx1 - 0.002, doorY1, dz1 + 0.007);
     add("aluminum", d.dx0 + stileW, doorY1 - railH, dz0 + 0.002, d.dx1 - stileW, doorY1, dz1 - 0.001);
     add("aluminum", d.dx0 + stileW, doorY0, dz0 + 0.002, d.dx1 - stileW, doorY0 + railH, dz1 - 0.001);
+    // Subtle dark brush dust-seal / shadow groove on outer vertical stile edges
+    add("recess", d.dx0 - 0.002, doorY0, dz0 + 0.002, d.dx0, doorY1, dz1 - 0.002);
+    add("recess", d.dx1, doorY0, dz0 + 0.002, d.dx1 + 0.002, doorY1, dz1 - 0.002);
 
     if (d.isCenter) {
       // Full-height silvered mirror panel
@@ -247,6 +262,7 @@ export function buildKupeParts(W, H, D) {
 function mergeBoxes(boxes) {
   const positions = [];
   const normals = [];
+  const uvsGltf = [];
   const indices = [];
   const min = [Infinity, Infinity, Infinity];
   const max = [-Infinity, -Infinity, -Infinity];
@@ -267,17 +283,23 @@ function mergeBoxes(boxes) {
       if (pz > max[2]) max[2] = pz;
     }
     for (let i = 0; i < g.normals.length; i++) normals.push(g.normals[i]);
+    for (let i = 0; i < g.uvsGltf.length; i++) uvsGltf.push(g.uvsGltf[i]);
     for (let i = 0; i < g.indices.length; i++) indices.push(vertBase + g.indices[i]);
     vertBase += 24;
   }
 
-  return { positions, normals, indices, min, max };
+  return { positions, normals, uvsGltf, indices, min, max };
 }
 
-function buildKupeGlb(spec) {
+function isKupeTexMap(input) {
+  return Boolean(input && typeof input === "object" && !(input instanceof Uint8Array) && input.door && input.carcass && input.aluminum);
+}
+
+function buildKupeGlb(spec, texMap) {
   const { W, H, D } = dimsMeters(spec);
   const groups = buildKupeParts(W, H, D);
   const matKeys = Object.keys(KUPE_MATERIALS);
+  const hasTex = isKupeTexMap(texMap);
 
   const bufferViews = [];
   const bins = [];
@@ -295,18 +317,36 @@ function buildKupeGlb(spec) {
   const primitives = [];
   const materials = [];
   const accessors = [];
+  const images = [];
+  const textures = [];
+  const texIndexByKey = {};
+
+  if (hasTex) {
+    for (const tk of ["carcass", "aluminum", "door"]) {
+      const imgView = addView(texMap[tk], undefined);
+      const imgIdx = images.length;
+      images.push({ bufferView: imgView, mimeType: "image/png" });
+      texIndexByKey[tk] = textures.length;
+      textures.push({ sampler: 0, source: imgIdx });
+    }
+  }
 
   matKeys.forEach((key, matIndex) => {
     const matDef = KUPE_MATERIALS[key];
+    const useTex = hasTex && matDef.texKey && texIndexByKey[matDef.texKey] !== undefined;
     const [r, g, b] = matDef.srgb.map(srgbToLinear);
-    materials.push({
-      name: matDef.name,
-      pbrMetallicRoughness: {
-        baseColorFactor: [r, g, b, 1],
-        metallicFactor: matDef.metallic,
-        roughnessFactor: matDef.roughness,
-      },
-    });
+    const pbr = useTex
+      ? {
+          baseColorTexture: { index: texIndexByKey[matDef.texKey] },
+          metallicFactor: matDef.metallic,
+          roughnessFactor: matDef.roughness,
+        }
+      : {
+          baseColorFactor: [r, g, b, 1],
+          metallicFactor: matDef.metallic,
+          roughnessFactor: matDef.roughness,
+        };
+    materials.push({ name: matDef.name, pbrMetallicRoughness: pbr });
 
     const merged = mergeBoxes(groups[key]);
     const posView = addView(f32(merged.positions), 34962);
@@ -329,6 +369,20 @@ function buildKupeGlb(spec) {
       count: merged.normals.length / 3,
       type: "VEC3",
     });
+
+    const attrs = { POSITION: posAcc, NORMAL: normAcc };
+    if (useTex) {
+      const uvView = addView(f32(merged.uvsGltf), 34962);
+      const uvAcc = accessors.length;
+      accessors.push({
+        bufferView: uvView,
+        componentType: 5126,
+        count: merged.uvsGltf.length / 2,
+        type: "VEC2",
+      });
+      attrs.TEXCOORD_0 = uvAcc;
+    }
+
     const idxAcc = accessors.length;
     accessors.push({
       bufferView: idxView,
@@ -338,7 +392,7 @@ function buildKupeGlb(spec) {
     });
 
     primitives.push({
-      attributes: { POSITION: posAcc, NORMAL: normAcc },
+      attributes: attrs,
       indices: idxAcc,
       material: matIndex,
     });
@@ -356,6 +410,11 @@ function buildKupeGlb(spec) {
     bufferViews,
     accessors,
   };
+  if (hasTex) {
+    gltf.samplers = [{ magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 }];
+    gltf.images = images;
+    gltf.textures = textures;
+  }
 
   const json = padTo(encoder.encode(JSON.stringify(gltf)), 4, 0x20);
   const total = 12 + 8 + json.length + 8 + bin.length;
@@ -371,10 +430,11 @@ function buildKupeGlb(spec) {
   return concatBytes([new Uint8Array(head.buffer), json, new Uint8Array(binHead.buffer), bin]);
 }
 
-export function buildGlb(spec, png) {
+export function buildGlb(spec, pngOrTexMap) {
   if (spec.model === "kupe") {
-    return buildKupeGlb(spec);
+    return buildKupeGlb(spec, pngOrTexMap);
   }
+  const png = pngOrTexMap;
   const { W, H, D } = dimsMeters(spec);
   const x0 = -W / 2;
   const x1 = W / 2;
@@ -470,7 +530,7 @@ const tuple = (arr, size) => {
   return out.join(", ");
 };
 
-function buildKupeUsda(spec) {
+function buildKupeUsda(spec, hasTextures = false) {
   const { W, H, D } = dimsMeters(spec);
   const groups = buildKupeParts(W, H, D);
   const matKeys = Object.keys(KUPE_MATERIALS);
@@ -490,9 +550,11 @@ function buildKupeUsda(spec) {
 
   for (const key of matKeys) {
     const matDef = KUPE_MATERIALS[key];
+    const useTex = hasTextures && Boolean(matDef.file);
     const boxes = groups[key];
     const positions = [];
     const normals = [];
+    const uvs = [];
     const counts = [];
     const indices = [];
     const min = [Infinity, Infinity, Infinity];
@@ -514,6 +576,9 @@ function buildKupeUsda(spec) {
         if (pz > max[2]) max[2] = pz;
       }
       for (let i = 0; i < g.normals.length; i++) normals.push(g.normals[i]);
+      if (useTex) {
+        for (let i = 0; i < g.uvsUsd.length; i++) uvs.push(g.uvsUsd[i]);
+      }
       for (let f = 0; f < 6; f++) {
         counts.push(4);
         const b = vBase + f * 4;
@@ -531,7 +596,16 @@ function buildKupeUsda(spec) {
       `        point3f[] points = [${tuple(positions, 3)}]`,
       `        normal3f[] normals = [${tuple(normals, 3)}] (`,
       '            interpolation = "vertex"',
-      "        )",
+      "        )"
+    );
+    if (useTex) {
+      lines.push(
+        `        texCoord2f[] primvars:st = [${tuple(uvs, 2)}] (`,
+        '            interpolation = "vertex"',
+        "        )"
+      );
+    }
+    lines.push(
       '        uniform token subdivisionScheme = "none"',
       `        rel material:binding = </Wardrobe/Materials/${matDef.name}Mat>`,
       "    }",
@@ -542,6 +616,7 @@ function buildKupeUsda(spec) {
   lines.push('    def Scope "Materials"', "    {");
   for (const key of matKeys) {
     const matDef = KUPE_MATERIALS[key];
+    const useTex = hasTextures && Boolean(matDef.file);
     const [r, g, b] = matDef.srgb.map((c) => n4(srgbToLinear(c)));
     lines.push(
       `        def Material "${matDef.name}Mat"`,
@@ -550,25 +625,46 @@ function buildKupeUsda(spec) {
       '            def Shader "PBR"',
       "            {",
       '                uniform token info:id = "UsdPreviewSurface"',
-      `                color3f inputs:diffuseColor = (${r}, ${g}, ${b})`,
+      useTex
+        ? `                color3f inputs:diffuseColor.connect = </Wardrobe/Materials/${matDef.name}Mat/Tex.outputs:rgb>`
+        : `                color3f inputs:diffuseColor = (${r}, ${g}, ${b})`,
       `                float inputs:metallic = ${matDef.metallic}`,
       `                float inputs:roughness = ${matDef.roughness}`,
       `                float inputs:clearcoat = ${matDef.clearcoat}`,
       `                float inputs:clearcoatRoughness = ${matDef.clearcoatRoughness}`,
       "                float inputs:ior = 1.5",
       "                token outputs:surface",
-      "            }",
-      "        }",
-      ""
+      "            }"
     );
+    if (useTex) {
+      lines.push(
+        '            def Shader "Tex"',
+        "            {",
+        '                uniform token info:id = "UsdUVTexture"',
+        `                asset inputs:file = @${matDef.file}@`,
+        `                float2 inputs:st.connect = </Wardrobe/Materials/${matDef.name}Mat/UV.outputs:result>`,
+        '                token inputs:sourceColorSpace = "sRGB"',
+        '                token inputs:wrapS = "clamp"',
+        '                token inputs:wrapT = "clamp"',
+        "                float3 outputs:rgb",
+        "            }",
+        '            def Shader "UV"',
+        "            {",
+        '                uniform token info:id = "UsdPrimvarReader_float2"',
+        '                string inputs:varname = "st"',
+        "                float2 outputs:result",
+        "            }"
+      );
+    }
+    lines.push("        }", "");
   }
   lines.push("    }", "}", "");
   return lines.join("\n");
 }
 
-export function buildUsda(spec) {
+export function buildUsda(spec, hasTextures = false) {
   if (spec.model === "kupe") {
-    return buildKupeUsda(spec);
+    return buildKupeUsda(spec, hasTextures);
   }
   const { W, H, D } = dimsMeters(spec);
   const x0 = -W / 2;
@@ -754,13 +850,21 @@ export function buildUsdz(entries) {
   return concatBytes([...parts, cdBytes, new Uint8Array(eocd.buffer)]);
 }
 
-export function buildUsdzModel(spec, png) {
+export function buildUsdzModel(spec, pngOrTexMap) {
   if (spec.model === "kupe") {
-    return buildUsdz([{ name: "wardrobe.usda", data: encoder.encode(buildUsda(spec)) }]);
+    if (isKupeTexMap(pngOrTexMap)) {
+      return buildUsdz([
+        { name: "wardrobe.usda", data: encoder.encode(buildUsda(spec, true)) },
+        { name: "carcass.png", data: pngOrTexMap.carcass },
+        { name: "aluminum.png", data: pngOrTexMap.aluminum },
+        { name: "door.png", data: pngOrTexMap.door },
+      ]);
+    }
+    return buildUsdz([{ name: "wardrobe.usda", data: encoder.encode(buildUsda(spec, false)) }]);
   }
   return buildUsdz([
     { name: "wardrobe.usda", data: encoder.encode(buildUsda(spec)) },
-    { name: "facade.png", data: png },
+    { name: "facade.png", data: pngOrTexMap },
   ]);
 }
 
@@ -777,21 +881,34 @@ export default {
       return env.ASSETS.fetch(request);
     }
 
-    let png = null;
-    if (spec.model !== "kupe") {
+    let payload = null;
+    if (spec.model === "kupe") {
+      const [doorRes, carcassRes, alumRes] = await Promise.all([
+        env.ASSETS.fetch(new URL("/assets/kupe/door-lacobel.png", url)),
+        env.ASSETS.fetch(new URL("/assets/kupe/carcass-laminate.png", url)),
+        env.ASSETS.fetch(new URL("/assets/kupe/brushed-aluminum.png", url)),
+      ]);
+      if (doorRes.ok && carcassRes.ok && alumRes.ok) {
+        payload = {
+          door: new Uint8Array(await doorRes.arrayBuffer()),
+          carcass: new Uint8Array(await carcassRes.arrayBuffer()),
+          aluminum: new Uint8Array(await alumRes.arrayBuffer()),
+        };
+      }
+    } else {
       const texRes = await env.ASSETS.fetch(new URL(`/assets/facade/${spec.model}.png`, url));
       if (!texRes.ok) {
         return new Response("facade texture not found", { status: 404 });
       }
-      png = new Uint8Array(await texRes.arrayBuffer());
+      payload = new Uint8Array(await texRes.arrayBuffer());
     }
 
     if (spec.format === "glb") {
-      return new Response(buildGlb(spec, png), {
+      return new Response(buildGlb(spec, payload), {
         headers: { ...CORS, "content-type": "model/gltf-binary" },
       });
     }
-    return new Response(buildUsdzModel(spec, png), {
+    return new Response(buildUsdzModel(spec, payload), {
       headers: { ...CORS, "content-type": "model/vnd.usdz+zip" },
     });
   },
