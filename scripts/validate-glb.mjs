@@ -9,7 +9,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const pub = path.resolve(__dirname, "..", "public");
 
 let failed = false;
-for (const model of ["walnut", "loft", "cream", "oak", "graphite"]) {
+for (const model of ["kupe", "walnut", "loft", "cream", "oak", "graphite"]) {
   const png = new Uint8Array(fs.readFileSync(path.join(pub, "assets", "facade", `${model}.png`)));
   const glb = buildGlb({ model, w: 180, h: 240, d: 60, format: "glb" }, png);
   const report = await validator.validateBytes(glb);

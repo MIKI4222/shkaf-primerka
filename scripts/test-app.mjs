@@ -30,6 +30,7 @@ function main() {
   assertFile("presentation.mp4", 7000000);
 
   for (const img of [
+    "assets/wardrobe-kupe.png",
     "assets/wardrobe-walnut.png",
     "assets/wardrobe-loft.png",
     "assets/wardrobe-cream.png",
@@ -39,7 +40,7 @@ function main() {
     assertFile(img, 10000);
   }
 
-  for (const model of ["walnut", "loft", "cream", "oak", "graphite"]) {
+  for (const model of ["kupe", "walnut", "loft", "cream", "oak", "graphite"]) {
     assertFile(`assets/facade/${model}.png`, 100000);
   }
 

@@ -47,14 +47,18 @@
       <main id="wardrobe-fit-app" class="workspace-grid">
         <section class="controls-column" aria-label="Параметры комнаты и шкафа">
           <div class="model-header">
-            <h1 id="wardrobe-heading" class="page-heading">Шкаф «Орех»</h1>
+            <h1 id="wardrobe-heading" class="page-heading">Шкаф-купе</h1>
             <p id="wardrobe-dims-line" class="dims-subtitle">180 × 240 × 60 см</p>
           </div>
 
           <div class="selector-block">
             <span class="section-caption">Модель шкафа</span>
             <div class="swatches" role="group" aria-label="Выбор модели шкафа">
-              <button type="button" class="swatch-btn is-active" data-model="walnut">
+              <button type="button" class="swatch-btn is-active" data-model="kupe">
+                <span class="swatch-dot swatch-kupe"></span>
+                <span>Шкаф-купе</span>
+              </button>
+              <button type="button" class="swatch-btn" data-model="walnut">
                 <span class="swatch-dot swatch-walnut"></span>
                 <span>Орех</span>
               </button>
@@ -320,7 +324,8 @@
 
       <div class="ar-bottom-dock">
         <div class="ar-models-strip" role="group" aria-label="Быстрая смена модели в камере">
-          <button type="button" class="ar-model-chip is-active" data-ar-model="walnut">Орех</button>
+          <button type="button" class="ar-model-chip is-active" data-ar-model="kupe">Купе</button>
+          <button type="button" class="ar-model-chip" data-ar-model="walnut">Орех</button>
           <button type="button" class="ar-model-chip" data-ar-model="loft">Лофт</button>
           <button type="button" class="ar-model-chip" data-ar-model="cream">Кашемир</button>
           <button type="button" class="ar-model-chip" data-ar-model="oak">Дуб</button>

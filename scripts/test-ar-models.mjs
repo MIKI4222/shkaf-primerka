@@ -70,7 +70,7 @@ function main() {
   assert.equal(parseArPath("/ar/m/walnut/999x240x60.glb"), null);
   assert.equal(parseArPath("/index.html"), null);
 
-  for (const model of ["walnut", "loft", "cream", "oak", "graphite"]) {
+  for (const model of ["kupe", "walnut", "loft", "cream", "oak", "graphite"]) {
     const png = new Uint8Array(fs.readFileSync(path.join(pub, "assets", "facade", `${model}.png`)));
     assert.deepEqual([...png.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47], `${model} facade is a PNG`);
 
