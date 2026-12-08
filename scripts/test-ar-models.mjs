@@ -70,14 +70,21 @@ function main() {
   assert.equal(parseArPath("/ar/m/walnut/999x240x60.glb"), null);
   assert.equal(parseArPath("/index.html"), null);
 
+  const kupeTexMap = {
+    door: new Uint8Array(fs.readFileSync(path.join(pub, "assets", "kupe", "door-lacobel.png"))),
+    carcass: new Uint8Array(fs.readFileSync(path.join(pub, "assets", "kupe", "carcass-laminate.png"))),
+    aluminum: new Uint8Array(fs.readFileSync(path.join(pub, "assets", "kupe", "brushed-aluminum.png"))),
+  };
+
   for (const model of ["kupe", "walnut", "loft", "cream", "oak", "graphite"]) {
     const png = new Uint8Array(fs.readFileSync(path.join(pub, "assets", "facade", `${model}.png`)));
     assert.deepEqual([...png.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47], `${model} facade is a PNG`);
+    const payload = model === "kupe" ? kupeTexMap : png;
 
     for (const [w, h, d] of [[180, 240, 60], [120, 220, 45], [240, 260, 60]]) {
       const spec = { model, w, h, d };
 
-      const { json, binLen } = readGlb(buildGlb({ ...spec, format: "glb" }, png));
+      const { json, binLen } = readGlb(buildGlb({ ...spec, format: "glb" }, payload));
       const pos = json.accessors[0];
       const close = (actual, expected, label) => {
         actual.forEach((v, i) => {
@@ -89,12 +96,13 @@ function main() {
       if (model === "kupe") {
         assert.equal(json.materials.length, 6, "kupe GLB has 6 PBR materials");
         assert.equal(json.meshes[0].primitives.length, 6, "kupe GLB has 6 architectural primitives");
+        assert.equal(json.images.length, 3, "kupe GLB embeds 3 PBR textures");
       } else {
         assert.equal(json.images[0].mimeType, "image/png");
         assert.ok(binLen > png.length, "GLB embeds the facade PNG");
       }
 
-      const usda = buildUsda(spec);
+      const usda = buildUsda(spec, model === "kupe");
       assert.ok(usda.startsWith("#usda 1.0"));
       assert.match(usda, /upAxis = "Y"/);
       assert.match(usda, /metersPerUnit = 1/);
@@ -103,13 +111,14 @@ function main() {
         assert.match(usda, /BrushedAluminumMat/);
         assert.match(usda, /CashmereLacobelMat/);
         assert.match(usda, /inputs:clearcoat/);
+        assert.match(usda, /@door\.png@/);
       } else {
         assert.match(usda, /@facade\.png@/);
       }
 
-      const entries = readUsdz(buildUsdzModel(spec, png));
+      const entries = readUsdz(buildUsdzModel(spec, payload));
       if (model === "kupe") {
-        assert.deepEqual(entries.map((e) => e.name), ["wardrobe.usda"]);
+        assert.deepEqual(entries.map((e) => e.name), ["wardrobe.usda", "carcass.png", "aluminum.png", "door.png"]);
         assert.ok(new TextDecoder().decode(entries[0].data.subarray(0, 9)) === "#usda 1.0");
       } else {
         assert.deepEqual(entries.map((e) => e.name), ["wardrobe.usda", "facade.png"]);

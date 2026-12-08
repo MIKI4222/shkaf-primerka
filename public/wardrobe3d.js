@@ -380,7 +380,29 @@ function applyStudioEnvironment(renderer, scene) {
   }
 }
 
-function buildKupeRealisticGroup(widthM, heightM, depthM) {
+const kupeTextureLoader = new THREE.TextureLoader();
+let kupeTexturesCache = null;
+
+function getKupePbrTextures(onReady) {
+  if (!kupeTexturesCache) {
+    const load = (url) => {
+      const tex = kupeTextureLoader.load(url, () => {
+        if (typeof onReady === "function") onReady();
+      });
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      return tex;
+    };
+    kupeTexturesCache = {
+      door: load("./assets/kupe/door-lacobel.png"),
+      carcass: load("./assets/kupe/carcass-laminate.png"),
+      aluminum: load("./assets/kupe/brushed-aluminum.png"),
+    };
+  }
+  return kupeTexturesCache;
+}
+
+function buildKupeRealisticGroup(widthM, heightM, depthM, onTextureReady) {
   const group = new THREE.Group();
   const x0 = -widthM / 2;
   const x1 = widthM / 2;
@@ -400,47 +422,52 @@ function buildKupeRealisticGroup(widthM, heightM, depthM) {
   const openY0 = plinthH + bottomT;
   const openY1 = heightM - topT;
 
+  const kupeTex = getKupePbrTextures(onTextureReady);
+
   const mats = {
     carcass: new THREE.MeshPhysicalMaterial({
-      color: 0xada49b,
-      roughness: 0.48,
+      color: 0xffffff,
+      map: kupeTex.carcass,
+      roughness: 0.52,
       metalness: 0.0,
-      clearcoat: 0.08,
+      clearcoat: 0.06,
       clearcoatRoughness: 0.35,
     }),
     plinth: new THREE.MeshStandardMaterial({
-      color: 0x544e48,
-      roughness: 0.65,
+      color: 0x4a443e,
+      roughness: 0.7,
       metalness: 0.0,
     }),
     recess: new THREE.MeshStandardMaterial({
-      color: 0x1c1a18,
-      roughness: 0.9,
+      color: 0x171513,
+      roughness: 0.92,
       metalness: 0.0,
     }),
     aluminum: new THREE.MeshPhysicalMaterial({
-      color: 0xccc8c2,
-      roughness: 0.24,
-      metalness: 0.9,
-      clearcoat: 0.15,
+      color: 0xffffff,
+      map: kupeTex.aluminum,
+      roughness: 0.25,
+      metalness: 0.88,
+      clearcoat: 0.18,
       clearcoatRoughness: 0.2,
-      envMapIntensity: 1.15,
+      envMapIntensity: 1.2,
     }),
     glossDoor: new THREE.MeshPhysicalMaterial({
-      color: 0xc4bcb3,
-      roughness: 0.15,
-      metalness: 0.04,
-      clearcoat: 0.9,
+      color: 0xffffff,
+      map: kupeTex.door,
+      roughness: 0.16,
+      metalness: 0.03,
+      clearcoat: 0.92,
       clearcoatRoughness: 0.06,
-      envMapIntensity: 0.95,
+      envMapIntensity: 1.0,
     }),
     mirror: new THREE.MeshPhysicalMaterial({
-      color: 0xdae0e4,
-      roughness: 0.05,
+      color: 0xdce2e6,
+      roughness: 0.04,
       metalness: 0.96,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.03,
-      envMapIntensity: 1.3,
+      clearcoatRoughness: 0.02,
+      envMapIntensity: 1.35,
     }),
   };
 
@@ -453,6 +480,8 @@ function buildKupeRealisticGroup(widthM, heightM, depthM) {
     geos.push(geo);
     const mesh = new THREE.Mesh(geo, mats[matKey]);
     mesh.position.set((ax0 + ax1) / 2, (ay0 + ay1) / 2, (az0 + az1) / 2);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     group.add(mesh);
   };
 
@@ -494,10 +523,14 @@ function buildKupeRealisticGroup(widthM, heightM, depthM) {
     const dz1 = d.zCenter + 0.01;
     addBox("aluminum", d.dx0, doorY0, dz0, d.dx0 + stileW, doorY1, dz1);
     addBox("aluminum", d.dx1 - stileW, doorY0, dz0, d.dx1, doorY1, dz1);
-    addBox("aluminum", d.dx0, doorY0, dz1, d.dx0 + 0.011, doorY1, dz1 + 0.006);
-    addBox("aluminum", d.dx1 - 0.011, doorY0, dz1, d.dx1, doorY1, dz1 + 0.006);
+    addBox("aluminum", d.dx0, doorY0, dz1, d.dx0 + 0.014, doorY1, dz1 + 0.004);
+    addBox("aluminum", d.dx0 + 0.002, doorY0, dz1 + 0.004, d.dx0 + 0.01, doorY1, dz1 + 0.007);
+    addBox("aluminum", d.dx1 - 0.014, doorY0, dz1, d.dx1, doorY1, dz1 + 0.004);
+    addBox("aluminum", d.dx1 - 0.01, doorY0, dz1 + 0.004, d.dx1 - 0.002, doorY1, dz1 + 0.007);
     addBox("aluminum", d.dx0 + stileW, doorY1 - railH, dz0 + 0.002, d.dx1 - stileW, doorY1, dz1 - 0.001);
     addBox("aluminum", d.dx0 + stileW, doorY0, dz0 + 0.002, d.dx1 - stileW, doorY0 + railH, dz1 - 0.001);
+    addBox("recess", d.dx0 - 0.002, doorY0, dz0 + 0.002, d.dx0, doorY1, dz1 - 0.002);
+    addBox("recess", d.dx1, doorY0, dz0 + 0.002, d.dx1 + 0.002, doorY1, dz1 - 0.002);
 
     if (d.isCenter) {
       addBox("mirror", d.dx0 + stileW, doorY0 + railH, dz0 + 0.005, d.dx1 - stileW, doorY1 - railH, dz1 - 0.004);
@@ -541,7 +574,7 @@ export function buildWardrobeMeshGroup({
   onTextureReady,
 }) {
   if (modelKey === "kupe") {
-    return buildKupeRealisticGroup(widthM, heightM, depthM);
+    return buildKupeRealisticGroup(widthM, heightM, depthM, onTextureReady);
   }
   const group = new THREE.Group();
 
@@ -688,17 +721,33 @@ export function createRoomPreview3D(canvasEl, { onYawChange, onZoomChange } = {}
   });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.06;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.setClearColor(0xf6f4ef, 1);
 
   const scene = new THREE.Scene();
   applyStudioEnvironment(renderer, scene);
   const camera = new THREE.PerspectiveCamera(42, 1.3, 0.05, 40);
 
-  const hemi = new THREE.HemisphereLight(0xfffcf6, 0xd8cfc2, 1.35);
+  const hemi = new THREE.HemisphereLight(0xfffcf6, 0xd4c9ba, 1.2);
   scene.add(hemi);
 
-  const dirLight = new THREE.DirectionalLight(0xfff5e6, 1.1);
-  dirLight.position.set(2.8, 4.2, 3.6);
+  const dirLight = new THREE.DirectionalLight(0xfff5e6, 1.35);
+  dirLight.position.set(2.8, 4.4, 3.8);
+  dirLight.castShadow = true;
+  dirLight.shadow.mapSize.width = 1024;
+  dirLight.shadow.mapSize.height = 1024;
+  dirLight.shadow.camera.near = 0.5;
+  dirLight.shadow.camera.far = 14;
+  dirLight.shadow.camera.left = -3.2;
+  dirLight.shadow.camera.right = 3.2;
+  dirLight.shadow.camera.top = 3.2;
+  dirLight.shadow.camera.bottom = -1.2;
+  dirLight.shadow.bias = -0.0005;
+  dirLight.shadow.normalBias = 0.015;
+  dirLight.shadow.radius = 3;
   scene.add(dirLight);
 
   const fillLight = new THREE.DirectionalLight(0xefe9df, 0.45);
@@ -814,6 +863,7 @@ export function createRoomPreview3D(canvasEl, { onYawChange, onZoomChange } = {}
     const floorMesh = new THREE.Mesh(floorGeo, floorMat);
     floorMesh.rotation.x = -Math.PI / 2;
     floorMesh.position.set(0, 0, 0);
+    floorMesh.receiveShadow = true;
     contentGroup.add(floorMesh);
 
     const backWallGeo = new THREE.PlaneGeometry(rW, rH);
@@ -825,6 +875,7 @@ export function createRoomPreview3D(canvasEl, { onYawChange, onZoomChange } = {}
     });
     const backWallMesh = new THREE.Mesh(backWallGeo, backWallMat);
     backWallMesh.position.set(0, rH / 2, -rL / 2);
+    backWallMesh.receiveShadow = true;
     contentGroup.add(backWallMesh);
 
     // 2. Room wireframe box (1:1 scale)
@@ -977,6 +1028,10 @@ export function createLiveCameraAR3D(canvasEl, { onDistanceChange, onWallAngleCh
   });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.06;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.setClearColor(0x000000, 0);
 
   const scene = new THREE.Scene();
