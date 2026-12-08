@@ -29,22 +29,13 @@ function main() {
   assertFile("presentation/index.html", 1000);
   assertFile("presentation.mp4", 7000000);
 
-  for (const img of [
-    "assets/wardrobe-kupe.png",
-    "assets/wardrobe-walnut.png",
-    "assets/wardrobe-loft.png",
-    "assets/wardrobe-cream.png",
-    "assets/wardrobe-oak.png",
-    "assets/wardrobe-graphite.png",
-  ]) {
-    assertFile(img, 10000);
-  }
-
   for (const model of ["kupe", "walnut", "loft", "cream", "oak", "graphite"]) {
     assertFile(`assets/facade/${model}.png`, 100000);
   }
   assertFile("assets/shk276/wardrobe.glb", 500000);
   assertFile("assets/shk276/wardrobe.usdz", 500000);
+  assertFile("assets/ledger/wardrobe.glb", 500000);
+  assertFile("assets/ledger/wardrobe.usdz", 500000);
 
   // Native AR is served by the Cloudflare worker (real-size GLB/USDZ on demand)
   assertFile("_worker.js", 3000);

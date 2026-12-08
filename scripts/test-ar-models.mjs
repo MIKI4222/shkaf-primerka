@@ -64,6 +64,8 @@ function main() {
   // Path parsing & limits
   assert.equal(parseArPath("/ar/m/shk276/180x240x60.glb").model, "shk276");
   assert.equal(parseArPath("/ar/m/shk276/180x240x60.usdz").format, "usdz");
+  assert.equal(parseArPath("/ar/m/ledger/180x240x60.glb").model, "ledger");
+  assert.equal(parseArPath("/ar/m/ledger/180x240x60.usdz").format, "usdz");
   assert.deepEqual(parseArPath("/ar/m/walnut/180x240x60.glb"), {
     model: "walnut", w: 180, h: 240, d: 60, format: "glb",
   });

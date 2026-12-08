@@ -4,7 +4,7 @@
 //   /ar/m/<model>/<W>x<H>x<D>.usdz  -> iPhone  (AR Quick Look)
 // W/H/D are centimetres. Everything else is served as a normal static asset.
 
-const MODELS = ["shk276", "kupe", "walnut", "loft", "cream", "oak", "graphite"];
+const MODELS = ["shk276", "ledger", "kupe", "walnut", "loft", "cream", "oak", "graphite"];
 
 const CARCASS_SRGB = {
   kupe: [171, 163, 156],
@@ -881,9 +881,11 @@ export default {
       return env.ASSETS.fetch(request);
     }
 
-    if (spec.model === "shk276") {
+    if (spec.model === "shk276" || spec.model === "ledger") {
       const assetPath =
-        spec.format === "glb" ? "/assets/shk276/wardrobe.glb" : "/assets/shk276/wardrobe.usdz";
+        spec.format === "glb"
+          ? `/assets/${spec.model}/wardrobe.glb`
+          : `/assets/${spec.model}/wardrobe.usdz`;
       const assetRes = await env.ASSETS.fetch(new URL(assetPath, url));
       if (!assetRes.ok) {
         return new Response("3D model not found", { status: 404 });
