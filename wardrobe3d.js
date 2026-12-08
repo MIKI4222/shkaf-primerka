@@ -564,6 +564,10 @@ function buildKupeRealisticGroup(widthM, heightM, depthM, onTextureReady) {
   return group;
 }
 
+const BUILTIN_GLB_PATHS = {
+  shk276: "./assets/shk276/wardrobe.glb",
+  ledger: "./assets/ledger/wardrobe.glb",
+};
 const builtinGlbCache = new Map();
 const builtinGlbPromises = new Map();
 
@@ -604,7 +608,7 @@ export function buildWardrobeMeshGroup({
   customTemplate = null,
   onTextureReady,
 }) {
-  if (modelKey === "shk276") {
+  if (BUILTIN_GLB_PATHS[modelKey]) {
     const group = new THREE.Group();
     const floorShadowGeo = new THREE.PlaneGeometry(widthM * 1.24, depthM * 1.55);
     const floorShadowMat = new THREE.MeshBasicMaterial({
@@ -626,11 +630,11 @@ export function buildWardrobeMeshGroup({
       group.add(cloned);
     };
 
-    const cached = builtinGlbCache.get("shk276");
+    const cached = builtinGlbCache.get(modelKey);
     if (cached) {
       mountTemplate(cached);
     } else {
-      loadBuiltinGlbModel("shk276", "./assets/shk276/wardrobe.glb").then((tpl) => {
+      loadBuiltinGlbModel(modelKey, BUILTIN_GLB_PATHS[modelKey]).then((tpl) => {
         if (!tpl) return;
         mountTemplate(tpl);
         if (typeof onTextureReady === "function") onTextureReady();
