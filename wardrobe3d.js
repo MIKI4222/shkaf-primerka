@@ -564,6 +564,37 @@ function buildKupeRealisticGroup(widthM, heightM, depthM, onTextureReady) {
   return group;
 }
 
+const builtinGlbCache = new Map();
+const builtinGlbPromises = new Map();
+
+function loadBuiltinGlbModel(modelKey, glbUrl) {
+  if (builtinGlbPromises.has(modelKey)) {
+    return builtinGlbPromises.get(modelKey);
+  }
+  const p = fetch(glbUrl)
+    .then((res) => {
+      if (!res.ok) throw new Error(`Failed to fetch ${glbUrl}: ${res.status}`);
+      return res.arrayBuffer();
+    })
+    .then((buf) => parseCustomGlbBuffer(buf, modelKey))
+    .then((parsed) => {
+      parsed.scene.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+        }
+      });
+      builtinGlbCache.set(modelKey, parsed);
+      return parsed;
+    })
+    .catch((err) => {
+      console.warn("Builtin GLB load error:", err);
+      return null;
+    });
+  builtinGlbPromises.set(modelKey, p);
+  return p;
+}
+
 export function buildWardrobeMeshGroup({
   modelKey,
   srcUrl,
@@ -573,6 +604,73 @@ export function buildWardrobeMeshGroup({
   customTemplate = null,
   onTextureReady,
 }) {
+  if (modelKey === "shk276") {
+    const group = new THREE.Group();
+    const floorShadowGeo = new THREE.PlaneGeometry(widthM * 1.24, depthM * 1.55);
+    const floorShadowMat = new THREE.MeshBasicMaterial({
+      map: getFloorShadowTex(),
+      transparent: true,
+      depthWrite: false,
+    });
+    const floorShadow = new THREE.Mesh(floorShadowGeo, floorShadowMat);
+    floorShadow.rotation.x = -Math.PI / 2;
+    floorShadow.position.set(0, 0.002, depthM * 0.52);
+    group.add(floorShadow);
+
+    const mountTemplate = (tpl) => {
+      const cloned = tpl.scene.clone(true);
+      const sx = tpl.baseWidthM > 0 ? widthM / tpl.baseWidthM : 1;
+      const sy = tpl.baseHeightM > 0 ? heightM / tpl.baseHeightM : 1;
+      const sz = tpl.baseDepthM > 0 ? depthM / tpl.baseDepthM : 1;
+      cloned.scale.set(sx, sy, sz);
+      group.add(cloned);
+    };
+
+    const cached = builtinGlbCache.get("shk276");
+    if (cached) {
+      mountTemplate(cached);
+    } else {
+      loadBuiltinGlbModel("shk276", "./assets/shk276/wardrobe.glb").then((tpl) => {
+        if (!tpl) return;
+        mountTemplate(tpl);
+        if (typeof onTextureReady === "function") onTextureReady();
+      });
+    }
+
+    group.userData.disposeGroup = () => {
+      floorShadowGeo.dispose();
+      floorShadowMat.dispose();
+    };
+    return group;
+  }
+
+  if (modelKey === "custom" && customTemplate && customTemplate.scene) {
+    const group = new THREE.Group();
+    const cloned = customTemplate.scene.clone(true);
+    const sx = customTemplate.baseWidthM > 0 ? widthM / customTemplate.baseWidthM : 1;
+    const sy = customTemplate.baseHeightM > 0 ? heightM / customTemplate.baseHeightM : 1;
+    const sz = customTemplate.baseDepthM > 0 ? depthM / customTemplate.baseDepthM : 1;
+    cloned.scale.set(sx, sy, sz);
+    group.add(cloned);
+
+    const floorShadowGeo = new THREE.PlaneGeometry(widthM * 1.24, depthM * 1.55);
+    const floorShadowMat = new THREE.MeshBasicMaterial({
+      map: getFloorShadowTex(),
+      transparent: true,
+      depthWrite: false,
+    });
+    const floorShadow = new THREE.Mesh(floorShadowGeo, floorShadowMat);
+    floorShadow.rotation.x = -Math.PI / 2;
+    floorShadow.position.set(0, 0.002, depthM * 0.52);
+    group.add(floorShadow);
+
+    group.userData.disposeGroup = () => {
+      floorShadowGeo.dispose();
+      floorShadowMat.dispose();
+    };
+    return group;
+  }
+
   if (modelKey === "kupe") {
     return buildKupeRealisticGroup(widthM, heightM, depthM, onTextureReady);
   }
@@ -758,7 +856,7 @@ export function createRoomPreview3D(canvasEl, { onYawChange, onZoomChange } = {}
   scene.add(contentGroup);
 
   let currentParams = {
-    modelKey: "kupe",
+    modelKey: "shk276",
     modelSrc: "./assets/wardrobe-kupe.png",
     wardrobeW: 180,
     wardrobeH: 240,
@@ -1056,7 +1154,7 @@ export function createLiveCameraAR3D(canvasEl, { onDistanceChange, onWallAngleCh
 
   let state = {
     active: false,
-    modelKey: "kupe",
+    modelKey: "shk276",
     modelSrc: "./assets/wardrobe-kupe.png",
     wardrobeW: 180,
     wardrobeH: 240,

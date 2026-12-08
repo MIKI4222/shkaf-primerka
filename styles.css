@@ -292,6 +292,9 @@ body.is-locked .app-shell {
   border: 1px solid rgba(0, 0, 0, 0.18);
 }
 
+.swatch-shk276 {
+  background: linear-gradient(135deg, #684c3a, #2d1e15);
+}
 .swatch-kupe {
   background: linear-gradient(135deg, #c7bfb6, #9f968e);
 }
