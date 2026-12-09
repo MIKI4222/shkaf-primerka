@@ -298,6 +298,9 @@ body.is-locked .app-shell {
 .swatch-ledger {
   background: linear-gradient(135deg, #4b433d, #26211e);
 }
+.swatch-nightstand {
+  background: linear-gradient(135deg, #b88c5a, #6c4b2b);
+}
 .swatch-kupe {
   background: linear-gradient(135deg, #c7bfb6, #9f968e);
 }

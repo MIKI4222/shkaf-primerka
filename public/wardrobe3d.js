@@ -575,6 +575,7 @@ function buildKupeRealisticGroup(widthM, heightM, depthM, onTextureReady) {
 const BUILTIN_GLB_PATHS = {
   shk276: "./assets/shk276/wardrobe.glb",
   ledger: "./assets/ledger/wardrobe.glb",
+  nightstand: "./assets/nightstand/wardrobe.glb",
 };
 const builtinGlbCache = new Map();
 const builtinGlbPromises = new Map();

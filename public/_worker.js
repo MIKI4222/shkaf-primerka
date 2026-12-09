@@ -4,7 +4,7 @@
 //   /ar/m/<model>/<W>x<H>x<D>.usdz  -> iPhone  (AR Quick Look)
 // W/H/D are centimetres. Everything else is served as a normal static asset.
 
-const MODELS = ["shk276", "ledger", "kupe", "walnut", "loft", "cream", "oak", "graphite"];
+const MODELS = ["shk276", "ledger", "nightstand", "kupe", "walnut", "loft", "cream", "oak", "graphite"];
 
 const CARCASS_SRGB = {
   kupe: [171, 163, 156],
@@ -15,7 +15,7 @@ const CARCASS_SRGB = {
   graphite: [44, 47, 53],
 };
 
-const LIMITS = { w: [100, 300], h: [180, 300], d: [30, 80] };
+const LIMITS = { w: [30, 300], h: [30, 300], d: [25, 100] };
 
 const encoder = new TextEncoder();
 
@@ -884,6 +884,11 @@ const EXTERNAL_GLB_BOUNDS = {
     size: [149.77488708496094, 200.09820650517923, 57.09046173095708],
     hideFloor: true,
   },
+  nightstand: {
+    min: [-0.9799909303148, -0.00028474105829904455, -0.9754688820454782],
+    size: [1.9709491879191878, 2.219938492436859, 2.072599800377146],
+    hideFloor: false,
+  },
 };
 
 export function scaleExternalGlb(glbBytes, model, W, H, D) {
@@ -947,7 +952,7 @@ export default {
       return env.ASSETS.fetch(request);
     }
 
-    if (spec.model === "shk276" || spec.model === "ledger") {
+    if (spec.model === "shk276" || spec.model === "ledger" || spec.model === "nightstand") {
       const assetPath =
         spec.format === "glb"
           ? `/assets/${spec.model}/wardrobe.glb`

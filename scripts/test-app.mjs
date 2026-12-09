@@ -36,6 +36,8 @@ function main() {
   assertFile("assets/shk276/wardrobe.usdz", 500000);
   assertFile("assets/ledger/wardrobe.glb", 500000);
   assertFile("assets/ledger/wardrobe.usdz", 500000);
+  assertFile("assets/nightstand/wardrobe.glb", 500000);
+  assertFile("assets/nightstand/wardrobe.usdz", 500000);
 
   // Native AR is served by the Cloudflare worker (real-size GLB/USDZ on demand)
   assertFile("_worker.js", 3000);
