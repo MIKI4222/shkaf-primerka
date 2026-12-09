@@ -25,6 +25,13 @@ const MODELS = {
     glb: "./assets/ledger/wardrobe.glb",
     fixedDims: { width: 150, height: 200, depth: 57 },
   },
+  nightstand: {
+    label: "Тумба прикроватная",
+    shortLabel: "Тумба",
+    src: "./assets/facade/kupe.png",
+    glb: "./assets/nightstand/wardrobe.glb",
+    fixedDims: { width: 50, height: 55, depth: 45 },
+  },
   kupe: {
     label: "Шкаф-купе",
     shortLabel: "Шкаф-купе",
